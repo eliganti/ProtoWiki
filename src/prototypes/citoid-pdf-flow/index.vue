@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * Citoid PDF flow (WMDE): cite a PDF in the Visual Editor. Citoid's PDF
- * support reads only the link, a notice explains that and offers the
- * reference form, and the form has the proposed options panel.
+ * Citoid PDF flow (WMDE): cite a PDF in the Visual Editor, with Citoid's PDF
+ * support (it reads only the link). The proposed changes (notices, options
+ * panel side, options list) can each be switched on or off, with versions,
+ * in the design changes panel (DesignPanel.vue, state.ts).
  *
  * Everything here is a proposal and lives in this folder; the editor gets it
  * through `provideVeExtensions`. Gallery title and description: to be written
@@ -35,9 +36,8 @@ import { globalSkin } from '@/theme'
 import { ARTICLE_TEMPLATE_PATH, SAVED_PAGES_TEMPLATE_PATH } from '@/composables/webTemplatePaths'
 
 import { ARTICLE_TITLE, articleHtml } from './article'
-import NoticeSettingsPanel from './NoticeSettingsPanel.vue'
+import DesignPanel from './DesignPanel.vue'
 import PdfNotice from './PdfNotice.vue'
-import PrototypeHints from './PrototypeHints.vue'
 import ReferenceForm from './ReferenceForm.vue'
 import { applyQuery, settings } from './state'
 
@@ -54,10 +54,10 @@ const { titleFromQuery, setWikiPageTitle } = useWikiPageTitleQuery()
 /** A live article only when the link names one. */
 const liveTitle = titleFromQuery.value
 const article = computed(() => liveTitle ?? ARTICLE_TITLE)
-/** Fixed HTML, chosen once: changing the entry point takes effect when the page reloads. */
-const fixedHtml = liveTitle
-  ? undefined
-  : articleHtml({ citationNeeded: settings.entry === 'suggestion' })
+/** Fixed HTML; the entry point adds [citation needed] (the article reloads when it changes). */
+const fixedHtml = computed(() =>
+  liveTitle ? undefined : articleHtml({ citationNeeded: settings.entry === 'suggestion' }),
+)
 
 const isMobile = computed(() => globalSkin.value === 'mobile')
 const editing = ref(false)
@@ -100,13 +100,13 @@ function onTitleResolved(title: string) {
           </CdxButton>
         </template>
         <template #panel>
-          <NoticeSettingsPanel />
           <SuggestionSettingsPanel :detected-count="suggestionCount" />
         </template>
       </SettingsPopover>
     </template>
 
     <ArticleLive
+      :key="settings.entry"
       v-model:editing="editing"
       v-model:suggestion-count="suggestionCount"
       editable
@@ -119,6 +119,6 @@ function onTitleResolved(title: string) {
       @title-resolved="onTitleResolved"
     />
 
-    <PrototypeHints :fixed-article="!liveTitle" />
+    <DesignPanel v-if="!settings.test" />
   </ChromeWrapper>
 </template>

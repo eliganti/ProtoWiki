@@ -751,6 +751,7 @@ function runAddReferenceMidEdit() {
 function onSelectionChange() {
   const sel = window.getSelection()
   if (!sel?.anchorNode || !surfaceRef.value?.contains(sel.anchorNode)) return
+  rememberCursor()
   const block = blockOf(sel.anchorNode)
   if (lastBlock && block !== lastBlock && modifiedBlocks.has(lastBlock)) {
     const left = lastBlock
@@ -1317,25 +1318,57 @@ const citoidSuspended = ref(false)
 const citoidResume = ref(false)
 const citoidOpen = computed(() => !!citoid.value && !citoidSuspended.value)
 
+/** Where Citoid opens; while it's open, VE shows a placeholder reference `[…]` there. */
 function newCaretAnchor(): HTMLElement {
   const el = document.createElement('span')
   el.className = 've-caret-anchor'
   el.setAttribute('data-ve-ui', '')
   el.setAttribute('contenteditable', 'false')
+  el.innerHTML = '<sup class="ve-ref-pending">[…]</sup>'
   return el
 }
 
-/** Where a new reference goes: the cursor, or (as VE's initial selection) the start of the first paragraph. */
+/** The last place the cursor was in the article (kept while focus moves to the toolbar or elsewhere). */
+let lastCursor: Range | null = null
+
+/** A collapsed range in the article that can take a new reference, or null. */
+function usableRange(range: Range): Range | null {
+  const root = surfaceRef.value
+  if (!root || !root.contains(range.startContainer)) return null
+  const r = range.cloneRange()
+  r.collapse(false)
+  const node = r.startContainer
+  const el = node.nodeType === 1 ? (node as Element) : node.parentElement
+  // Inside a reference or template: put it right after that element.
+  const opaque = el?.closest('[contenteditable="false"]')
+  if (opaque && opaque !== root && root.contains(opaque)) {
+    if (!blockOf(opaque)) return null
+    r.setStartAfter(opaque)
+    r.collapse(true)
+    return r
+  }
+  return blockOf(node) ? r : null
+}
+
+function rememberCursor() {
+  const sel = window.getSelection()
+  if (!sel?.rangeCount) return
+  const r = usableRange(sel.getRangeAt(0))
+  if (r) lastCursor = r
+}
+
+/** Where a new reference goes: the cursor (or where it last was), else VE's initial selection, the start of the first paragraph. */
 function cursorRange(): Range | null {
   const root = surfaceRef.value
   if (!root) return null
   const sel = window.getSelection()
-  if (sel?.rangeCount && root.contains(sel.anchorNode)) {
-    const range = sel.getRangeAt(0).cloneRange()
-    range.collapse(false)
-    const node = range.startContainer
-    const el = node.nodeType === 1 ? (node as Element) : node.parentElement
-    if (el && !el.closest('[contenteditable="false"]') && blockOf(node)) return range
+  if (sel?.rangeCount) {
+    const r = usableRange(sel.getRangeAt(0))
+    if (r) return r
+  }
+  if (lastCursor && root.contains(lastCursor.startContainer)) {
+    const r = usableRange(lastCursor)
+    if (r) return r
   }
   const first = Array.from(root.querySelectorAll('p')).find((p) => !p.closest('[contenteditable="false"]') && p.textContent?.trim())
   if (!first) return null
@@ -1355,12 +1388,6 @@ function openCitoidAtCursor() {
   range.insertNode(caretAnchor)
   if (isMobile.value) closeSheet()
   citoid.value = { finding: null, anchor: caretAnchor, replace: false }
-}
-
-/** While Citoid looks up, VE shows a placeholder reference at the cursor. */
-function onCitoidPending(pending: boolean) {
-  if (!caretAnchor) return
-  caretAnchor.innerHTML = pending ? '<sup class="ve-ref-pending">[…]</sup>' : ''
 }
 
 function openCitoid(f: Finding, options: { replace?: boolean; query?: string } = {}) {
@@ -1949,7 +1976,6 @@ const titleFor = (f: Finding) =>
       @insert="onCitationInsert"
       @cancel="closeCitoid"
       @edit-result="onCitoidEditResult"
-      @pending="onCitoidPending"
     />
 
     <CdxPopover
@@ -1967,7 +1993,7 @@ const titleFor = (f: Finding) =>
           <CdxButton v-if="refContext.citation" action="progressive" @click="editReference">Edit</CdxButton>
         </div>
         <!-- eslint-disable-next-line vue/no-v-html -->
-        <div class="ve-ref-context__body" v-html="refContext.html" />
+        <div class="ve-ref-context__body mw-parser-output" v-html="refContext.html" />
       </template>
     </CdxPopover>
 

@@ -1,14 +1,16 @@
 /**
- * Prototype state: the notice copy, team settings and links.
+ * The design changes in this prototype, each switchable on its own and with
+ * versions, plus the copy of the notices.
  *
- * - Copy and settings are saved per person (localStorage), as ProtoWiki's
- *   settings are.
- * - A link can carry a saved variant (`?copy=ek`) or the text itself
- *   (`?popup=…&button=…&form=…&pt=…&ft=…`), plus `?exp=0` (no notice for
- *   experienced editors), `?entry=suggestion` (the sentence is tagged
- *   [citation needed], for Suggestion Mode), `?hints=0` (no prototype hints),
- *   `?fill=0` (no example link) and `?test=1` (no settings menu, for test
- *   participants). Link values win over saved ones.
+ * Off = as on Wikipedia today. Everything is saved per person (localStorage);
+ * a link carries the whole set-up, see `prototypeLink`:
+ *   popup=off|<version>   form=off|<version>   (custom copy: `custom` + popup-text,
+ *   popup-type, popup-button, popup-name / form-text, form-type, form-name)
+ *   panel=right|left   options=smart|all   exp=0   entry=suggestion   test=1
+ *
+ * To add a design change: add it to CHANGES and `design` below, give it a
+ * section in DesignPanel.vue (it's generic for on/off + versions), and read
+ * `design.<id>` where the change is drawn.
  */
 import { reactive, watch } from 'vue'
 
@@ -19,156 +21,139 @@ export const MESSAGE_TYPES: { value: MessageType; label: string }[] = [
   { value: 'error', label: 'Error' },
 ]
 
-export interface NoticeCopy {
-  /** Notice under a PDF result in "Add a citation". */
-  popup: string
-  /** Its button, which opens the reference form; empty hides it. */
-  button: string
-  /** Notice at the top of the reference form; [words] link to fields. */
-  form: string
-  popupType: MessageType
-  formType: MessageType
+/** A version of a notice's copy. `local` versions live in this browser and can be edited. */
+export interface NoticeVersion {
+  id: string
+  name: string
+  text: string
+  type: MessageType
+  /** Popup notice only: the button that opens the reference form; empty hides it. */
+  button?: string
+  local?: boolean
 }
 
-/** Saved variants. Add one here (through a pull request) to share it with the team. */
-export const VARIANTS: { id: string; name: string; copy: NoticeCopy }[] = [
-  {
-    id: 'ek',
-    name: 'EK',
-    copy: {
-      popup: 'You can edit the reference to add more information for readers.',
+export type NoticeId = 'popupNotice' | 'formNotice'
+export type ChangeId = NoticeId | 'panelRight' | 'smartOptions'
+
+/** Team versions. Add one here (through a pull request) to share it with everyone. */
+export const TEAM_VERSIONS: Record<NoticeId, NoticeVersion[]> = {
+  popupNotice: [
+    {
+      id: 'ek',
+      name: 'EK',
+      text: 'You can edit the reference to add more information for readers.',
+      type: 'notice',
       button: 'Edit reference',
-      form: 'The [title] and [website name] might be incorrect. You can check and edit them, and add any other information you have about the source.',
-      popupType: 'notice',
-      formType: 'notice',
     },
+  ],
+  formNotice: [
+    {
+      id: 'ek',
+      name: 'EK',
+      text: 'The [title] and [website name] might be incorrect. You can check and edit them, and add any other information you have about the source.',
+      type: 'notice',
+    },
+  ],
+}
+
+export interface ChangeInfo {
+  id: ChangeId
+  name: string
+  /** What "off" looks like. */
+  off: string
+  /** Versions of a layout change (notices list theirs in TEAM_VERSIONS and `local`). */
+  versions?: { id: string; name: string }[]
+}
+
+export const CHANGES: ChangeInfo[] = [
+  { id: 'popupNotice', name: 'Notice under a PDF in "Add a citation"', off: 'No notice' },
+  { id: 'formNotice', name: 'Notice at the top of the reference form', off: 'No notice' },
+  {
+    id: 'panelRight',
+    name: 'Options panel on the right',
+    off: 'On the left, as in the template dialog today',
+    versions: [{ id: 'right', name: 'Right' }],
+  },
+  {
+    id: 'smartOptions',
+    name: '"Current options" with "Show more options"',
+    off: 'One list of all options, with a search',
+    versions: [{ id: 'smart', name: 'Current options, then unused options with their own search' }],
   },
 ]
 
-/** A PDF that Citoid's PDF support can read; "pasted" when an empty field is selected. */
-export const EXAMPLE_PDF = 'https://knowledge.uchicago.edu/record/1253/files/MSR-XXI-2018-Myrne.pdf'
+type Entry = 'cite' | 'suggestion'
+interface ChangeState {
+  on: boolean
+  version: string
+}
 
-const STORE = 'protowiki:citoid-pdf-flow:v1'
+const STORE = 'protowiki:citoid-pdf-flow:v2'
 
 function typeOf(v: unknown): MessageType {
   return v === 'warning' || v === 'error' ? v : 'notice'
 }
 
-type Entry = 'cite' | 'suggestion'
-
-interface Saved {
-  copy: NoticeCopy
-  variant: string
-  noticeForExperienced: boolean
-  hints: boolean
-  autofill: boolean
-  entry: Entry
+function defaults() {
+  return {
+    design: {
+      popupNotice: { on: true, version: 'ek' },
+      formNotice: { on: true, version: 'ek' },
+      panelRight: { on: true, version: 'right' },
+      smartOptions: { on: true, version: 'smart' },
+    } as Record<ChangeId, ChangeState>,
+    local: { popupNotice: [], formNotice: [] } as Record<NoticeId, NoticeVersion[]>,
+    noticeForExperienced: true,
+    entry: 'cite' as Entry,
+  }
 }
 
-function load(): Saved {
-  const fallback: Saved = {
-    copy: { ...VARIANTS[0].copy },
-    variant: VARIANTS[0].id,
-    noticeForExperienced: true,
-    hints: true,
-    autofill: true,
-    entry: 'cite',
-  }
+function load() {
+  const d = defaults()
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) ?? 'null')
-    if (saved?.copy && typeof saved.copy.popup === 'string') {
-      return {
-        copy: {
-          ...fallback.copy,
-          ...saved.copy,
-          popupType: typeOf(saved.copy.popupType),
-          formType: typeOf(saved.copy.formType),
-        },
-        variant: typeof saved.variant === 'string' ? saved.variant : '',
-        noticeForExperienced: saved.noticeForExperienced !== false,
-        hints: saved.hints !== false,
-        autofill: saved.autofill !== false,
-        entry: saved.entry === 'suggestion' ? 'suggestion' : 'cite',
+    if (!saved) return d
+    for (const id of Object.keys(d.design) as ChangeId[]) {
+      const s = saved.design?.[id]
+      if (s && typeof s.on === 'boolean' && typeof s.version === 'string')
+        d.design[id] = { on: s.on, version: s.version }
+    }
+    for (const id of ['popupNotice', 'formNotice'] as NoticeId[]) {
+      if (Array.isArray(saved.local?.[id])) {
+        d.local[id] = saved.local[id]
+          .filter((v: NoticeVersion) => v && typeof v.id === 'string' && typeof v.text === 'string')
+          .map((v: NoticeVersion) => ({ ...v, type: typeOf(v.type), local: true }))
       }
     }
+    d.noticeForExperienced = saved.noticeForExperienced !== false
+    d.entry = saved.entry === 'suggestion' ? 'suggestion' : 'cite'
   } catch {
     /* storage unavailable */
   }
-  return fallback
+  return d
 }
 
 const initial = load()
-export const copy = reactive<NoticeCopy>(initial.copy)
+export const design = reactive<Record<ChangeId, ChangeState>>(initial.design)
+export const local = reactive<Record<NoticeId, NoticeVersion[]>>(initial.local)
 export const settings = reactive({
-  /** The variant the copy came from; '' once it's edited. */
-  variant: initial.variant,
   noticeForExperienced: initial.noticeForExperienced,
-  hints: initial.hints,
-  /** "Paste" the example PDF link when the empty Citoid field is selected. */
-  autofill: initial.autofill,
-  /** Entry point: the Cite button, or Suggestion Mode's "citation needed". */
-  entry: initial.entry as Entry,
-  /** Test link: no settings menu. */
+  entry: initial.entry,
+  /** Opened from a test link: no design panel, no settings. */
   test: false,
 })
 
-/** Apply link parameters (once, when the page opens). */
-export function applyQuery(query: Record<string, unknown>) {
-  const q = (k: string) => (typeof query[k] === 'string' ? (query[k] as string) : undefined)
-  const variant = VARIANTS.find((v) => v.id === q('copy'))
-  if (variant) {
-    Object.assign(copy, variant.copy)
-    settings.variant = variant.id
-  }
-  const custom: [keyof NoticeCopy, string | undefined][] = [
-    ['popup', q('popup')],
-    ['button', q('button')],
-    ['form', q('form')],
-  ]
-  let changed = false
-  for (const [key, value] of custom) {
-    if (value !== undefined) {
-      ;(copy as Record<string, string>)[key] = value.slice(0, 2000)
-      changed = true
-    }
-  }
-  if (q('pt')) copy.popupType = typeOf(q('pt'))
-  if (q('ft')) copy.formType = typeOf(q('ft'))
-  if (changed || q('pt') || q('ft')) settings.variant = matchingVariant()
-  if (q('exp') === '0') settings.noticeForExperienced = false
-  if (q('hints') === '0') settings.hints = false
-  if (q('fill') === '0') settings.autofill = false
-  if (q('entry') === 'suggestion' || q('entry') === 'cite') settings.entry = q('entry') as Entry
-  if (q('test') === '1') settings.test = true
-}
-
-export function matchingVariant(): string {
-  const v = VARIANTS.find((x) =>
-    (Object.keys(x.copy) as (keyof NoticeCopy)[]).every((k) => x.copy[k] === copy[k]),
-  )
-  return v?.id ?? ''
-}
-
-export function loadVariant(id: string) {
-  const v = VARIANTS.find((x) => x.id === id)
-  if (!v) return
-  Object.assign(copy, v.copy)
-  settings.variant = v.id
-}
-
 watch(
-  [copy, settings],
+  [design, local, settings],
   () => {
     if (settings.test) return
     try {
       localStorage.setItem(
         STORE,
         JSON.stringify({
-          copy: { ...copy },
-          variant: settings.variant,
+          design,
+          local,
           noticeForExperienced: settings.noticeForExperienced,
-          hints: settings.hints,
-          autofill: settings.autofill,
           entry: settings.entry,
         }),
       )
@@ -179,26 +164,106 @@ watch(
   { deep: true },
 )
 
-/** A link to this prototype: the saved variant when the text matches one, else the text itself. */
+export function versionsOf(id: NoticeId): NoticeVersion[] {
+  return [...TEAM_VERSIONS[id], ...local[id]]
+}
+
+/** The notice's copy when it's switched on, else null. */
+export function activeNotice(id: NoticeId): NoticeVersion | null {
+  if (!design[id].on) return null
+  return versionsOf(id).find((v) => v.id === design[id].version) ?? TEAM_VERSIONS[id][0]
+}
+
+let counter = 0
+function newId() {
+  counter += 1
+  return `v${Date.now().toString(36)}${counter}`
+}
+
+/** A copy of a version in this browser, which can then be edited. */
+export function copyVersion(id: NoticeId, from: NoticeVersion, name?: string): NoticeVersion {
+  const v: NoticeVersion = {
+    ...from,
+    id: newId(),
+    name: name ?? `${from.name} (copy)`,
+    local: true,
+  }
+  local[id].push(v)
+  design[id] = { on: true, version: v.id }
+  return local[id][local[id].length - 1]
+}
+
+export function deleteVersion(id: NoticeId, versionId: string) {
+  local[id] = local[id].filter((v) => v.id !== versionId)
+  if (design[id].version === versionId) design[id].version = TEAM_VERSIONS[id][0].id
+}
+
+export function setAll(on: boolean) {
+  for (const id of Object.keys(design) as ChangeId[]) design[id].on = on
+}
+
+const PARAM: Record<NoticeId, string> = { popupNotice: 'popup', formNotice: 'form' }
+
+/** Apply link parameters (once, when the page opens). */
+export function applyQuery(query: Record<string, unknown>) {
+  const q = (k: string) => (typeof query[k] === 'string' ? (query[k] as string) : undefined)
+  for (const id of ['popupNotice', 'formNotice'] as NoticeId[]) {
+    const p = PARAM[id]
+    const value = q(p)
+    if (value === undefined) continue
+    if (value === 'off') {
+      design[id].on = false
+    } else if (value === 'custom' && q(`${p}-text`) !== undefined) {
+      const text = (q(`${p}-text`) ?? '').slice(0, 2000)
+      const type = typeOf(q(`${p}-type`))
+      const button = id === 'popupNotice' ? (q(`${p}-button`) ?? '').slice(0, 80) : undefined
+      const existing = local[id].find(
+        (v) => v.text === text && v.type === type && (v.button ?? '') === (button ?? ''),
+      )
+      if (existing) design[id] = { on: true, version: existing.id }
+      else
+        copyVersion(
+          id,
+          { id: '', name: (q(`${p}-name`) ?? 'From a link').slice(0, 60), text, type, button },
+          (q(`${p}-name`) ?? 'From a link').slice(0, 60),
+        )
+    } else if (versionsOf(id).some((v) => v.id === value)) {
+      design[id] = { on: true, version: value }
+    }
+  }
+  if (q('panel') === 'left') design.panelRight.on = false
+  if (q('panel') === 'right') design.panelRight.on = true
+  if (q('options') === 'all') design.smartOptions.on = false
+  if (q('options') === 'smart') design.smartOptions.on = true
+  if (q('exp') === '0') settings.noticeForExperienced = false
+  if (q('exp') === '1') settings.noticeForExperienced = true
+  if (q('entry') === 'suggestion' || q('entry') === 'cite') settings.entry = q('entry') as Entry
+  if (q('test') === '1') settings.test = true
+}
+
+/** A link to this prototype with the current set-up. */
 export function prototypeLink(options: { test: boolean }): string {
   const params = new URLSearchParams()
-  const variant = matchingVariant()
-  if (variant) params.set('copy', variant)
-  else {
-    params.set('popup', copy.popup)
-    params.set('button', copy.button)
-    params.set('form', copy.form)
-    if (copy.popupType !== 'notice') params.set('pt', copy.popupType)
-    if (copy.formType !== 'notice') params.set('ft', copy.formType)
+  for (const id of ['popupNotice', 'formNotice'] as NoticeId[]) {
+    const p = PARAM[id]
+    const v = activeNotice(id)
+    if (!v) params.set(p, 'off')
+    else if (!v.local) params.set(p, v.id)
+    else {
+      params.set(p, 'custom')
+      params.set(`${p}-name`, v.name)
+      params.set(`${p}-text`, v.text)
+      if (v.type !== 'notice') params.set(`${p}-type`, v.type)
+      if (id === 'popupNotice') params.set(`${p}-button`, v.button ?? '')
+    }
   }
-  if (!settings.noticeForExperienced) params.set('exp', '0')
-  if (!settings.hints) params.set('hints', '0')
-  if (!settings.autofill) params.set('fill', '0')
+  params.set('panel', design.panelRight.on ? 'right' : 'left')
+  params.set('options', design.smartOptions.on ? 'smart' : 'all')
+  params.set('exp', settings.noticeForExperienced ? '1' : '0')
   if (settings.entry === 'suggestion') params.set('entry', 'suggestion')
   if (options.test) params.set('test', '1')
   const current = new URLSearchParams(window.location.search)
-  if (current.get('title')) params.set('title', current.get('title')!)
-  if (current.get('skin')) params.set('skin', current.get('skin')!)
+  for (const k of ['title', 'skin', 'theme']) if (current.get(k)) params.set(k, current.get(k)!)
   return `${window.location.origin}${window.location.pathname}?${params.toString()}`
 }
 

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * Under a Citoid result: the notice for PDFs Citoid could only read the link
- * of (`source: ["pdf-mvp"]`), with a button that opens the reference form.
- * Hidden for experienced editors when the team switched that off.
+ * Design change "popupNotice": under a Citoid result for a PDF it could only
+ * read the link of (`source: ["pdf-mvp"]`), a notice with a button that opens
+ * the reference form. Hidden for experienced editors when that's switched off.
  */
 import { computed, watchEffect } from 'vue'
 import { CdxButton, CdxMessage } from '@wikimedia/codex'
@@ -11,7 +11,7 @@ import type { CitoidResultInfo } from '@/components/visual-editor/engine/extensi
 import { useEffectiveEditorEditCount } from '@/composables/useEffectiveEditorEditCount'
 import { editorIsExperienced } from '@/config'
 
-import { copy, pdfUrls, plainNotice, settings } from './state'
+import { activeNotice, pdfUrls, plainNotice, settings } from './state'
 
 const props = defineProps<{ result: CitoidResultInfo }>()
 const emit = defineEmits<{ edit: [] }>()
@@ -20,11 +20,13 @@ const { editCount } = useEffectiveEditorEditCount()
 
 const isPdf = computed(() => props.result.source.includes('pdf-mvp'))
 const url = computed(() => props.result.params.find(([k]) => k === 'url')?.[1] ?? '')
+const notice = computed(() => activeNotice('popupNotice'))
 const show = computed(
   () =>
     isPdf.value &&
+    !!notice.value &&
     (settings.noticeForExperienced || !editorIsExperienced(editCount.value)) &&
-    !!(copy.popup.trim() || copy.button.trim()),
+    !!(notice.value.text.trim() || notice.value.button?.trim()),
 )
 
 watchEffect(() => {
@@ -33,9 +35,9 @@ watchEffect(() => {
 </script>
 
 <template>
-  <CdxMessage v-if="show" :type="copy.popupType" class="pdf-notice">
-    <p v-if="copy.popup.trim()" class="pdf-notice__text">{{ plainNotice(copy.popup) }}</p>
-    <CdxButton v-if="copy.button.trim()" @click="emit('edit')">{{ copy.button }}</CdxButton>
+  <CdxMessage v-if="show && notice" :type="notice.type" class="pdf-notice">
+    <p v-if="notice.text.trim()" class="pdf-notice__text">{{ plainNotice(notice.text) }}</p>
+    <CdxButton v-if="notice.button?.trim()" @click="emit('edit')">{{ notice.button }}</CdxButton>
   </CdxMessage>
 </template>
 

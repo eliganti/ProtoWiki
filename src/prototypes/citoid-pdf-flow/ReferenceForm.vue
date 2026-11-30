@@ -4,11 +4,13 @@
  * through `referenceForm`):
  * - fields from the template's TemplateData, in its order, with descriptions
  *   as help text;
- * - an options panel on the right: the options in use, "Show more options"
- *   with a search scoped to unused options, grey rows on hover and a blue row
- *   for the field you're in;
- * - for PDFs Citoid could only read the link of, a notice at the top whose
- *   [words] jump to fields.
+ * - an options panel, with grey rows on hover and a blue row for the field
+ *   you're in. Design change "panelRight" puts it on the right (off: left);
+ *   "smartOptions" shows the options in use with "Show more options" and a
+ *   search scoped to unused options (off: one list of all options, with a
+ *   search);
+ * - design change "formNotice": for PDFs Citoid could only read the link of,
+ *   a notice at the top whose [words] jump to fields.
  * "Insert" for a new citation, "Apply changes" when editing one. Closing it
  * keeps the changes (they're shown in the Citoid popup it came from).
  */
@@ -27,7 +29,7 @@ import { cdxIconAdd, cdxIconClose, cdxIconPuzzle, cdxIconSubtract } from '@wikim
 
 import type { CitationValue } from '@/components/visual-editor/engine/extensions'
 
-import { copy, noticeParts, pdfUrls } from './state'
+import { activeNotice, design, noticeParts, pdfUrls } from './state'
 import { templateInfo, type TemplateField } from './templateData'
 
 const props = defineProps<{
@@ -64,8 +66,20 @@ const panelScroll = ref<HTMLElement | null>(null)
 const isMobile = computed(() => props.skin === 'mobile')
 const byKey = computed(() => new Map(fields.value.map((f) => [f.key, f])))
 const url = computed(() => values.value.url ?? '')
-const showNotice = computed(() => pdfUrls.has(url.value) && !!copy.form.trim())
-const parts = computed(() => noticeParts(copy.form))
+const formNotice = computed(() => activeNotice('formNotice'))
+const showNotice = computed(() => pdfUrls.has(url.value) && !!formNotice.value?.text.trim())
+const parts = computed(() => noticeParts(formNotice.value?.text ?? ''))
+const smart = computed(() => design.smartOptions.on)
+
+/** "All options" list (smartOptions off): every option in template order, filtered by the search. */
+const allQuery = ref('')
+const allOptions = computed(() => {
+  const q = allQuery.value.trim().toLowerCase()
+  if (!q) return fields.value
+  return fields.value.filter((f) =>
+    [f.label, f.key, ...f.aliases].some((s) => s.toLowerCase().includes(q)),
+  )
+})
 
 watch(
   () => props.open,
@@ -218,7 +232,7 @@ const openModel = computed({
   <CdxDialog
     v-model:open="openModel"
     class="ref-form"
-    :class="{ 'ref-form--mobile': isMobile }"
+    :class="{ 'ref-form--mobile': isMobile, 'ref-form--panel-left': !design.panelRight.on }"
     title="Reference"
     hide-title
   >
@@ -241,7 +255,11 @@ const openModel = computed({
 
     <div class="ref-form__split">
       <div ref="formScroll" class="ref-form__fields">
-        <CdxMessage v-if="showNotice" :type="copy.formType" class="ref-form__notice">
+        <CdxMessage
+          v-if="showNotice && formNotice"
+          :type="formNotice.type"
+          class="ref-form__notice"
+        >
           <template v-for="(p, i) in parts" :key="i">
             <a v-if="p.field" href="#" class="ref-form__jump" @click.prevent="jumpTo(p.field)">{{
               p.text
@@ -268,7 +286,35 @@ const openModel = computed({
         </CdxField>
       </div>
 
-      <div ref="panelScroll" class="ref-form__panel" aria-label="Template options">
+      <div v-if="!smart" ref="panelScroll" class="ref-form__panel" aria-label="Template options">
+        <CdxSearchInput
+          v-model="allQuery"
+          placeholder="Search options"
+          aria-label="Search options"
+        />
+        <p v-if="allQuery.trim() && !allOptions.length" class="ref-form__hint" aria-live="polite">
+          No options match
+        </p>
+        <ul class="ref-form__options">
+          <li
+            v-for="f in allOptions"
+            :key="f.key"
+            :data-option="f.key"
+            class="ref-form__option"
+            :class="{ 'ref-form__option--selected': selected === f.key }"
+          >
+            <CdxCheckbox
+              :model-value="inUse.has(f.key)"
+              :disabled="f.required"
+              @update:model-value="(v: boolean) => setInUse(f.key, v, 'unused')"
+            >
+              {{ f.label }}
+            </CdxCheckbox>
+          </li>
+        </ul>
+      </div>
+
+      <div v-else ref="panelScroll" class="ref-form__panel" aria-label="Template options">
         <h3 class="ref-form__panel-title">Current options</h3>
         <ul class="ref-form__options">
           <li
@@ -482,9 +528,20 @@ const openModel = computed({
 }
 
 /* Codex inputs default to a 256px minimum; the panel is narrower. */
-.ref-form__more-body :deep(.cdx-search-input),
-.ref-form__more-body :deep(.cdx-text-input) {
+.ref-form__panel :deep(.cdx-search-input),
+.ref-form__panel :deep(.cdx-text-input) {
   min-width: 0;
+}
+
+/* Design change "panelRight" off: the options panel on the left. */
+.ref-form--panel-left .ref-form__split {
+  grid-template-columns: 250px minmax(0, 1fr);
+}
+
+.ref-form--panel-left .ref-form__panel {
+  order: -1;
+  border-inline-start: 0;
+  border-inline-end: 1px solid var(--border-color-subtle, #c8ccd1);
 }
 
 .ref-form__hint {

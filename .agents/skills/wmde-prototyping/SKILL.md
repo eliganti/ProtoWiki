@@ -64,13 +64,21 @@ Wikipedia, without another prototype's ideas built in.
 
 ## 4. Team controls
 
-- **In the settings menu:** controls for the team (copy variants, behaviour
-  switches) go in a panel of ProtoWiki's settings menu, built in the
-  prototype's folder.
-- **Sharing a version:** settings are saved per person. To share a version,
-  put it in the link (query parameters such as `?copy=…`), or in a variants
-  file in the prototype's folder, changed through a pull request.
-- **Test links:** links for test participants leave the settings menu out.
+- **One switch per design change.** A prototype that combines several design
+  changes lets the team switch each one on or off on its own, with versions
+  where useful. Off is how Wikipedia works today.
+- **Design panel:** these switches, the versions and the copy fields go in a
+  "Design changes" panel built in the prototype's folder. On wide windows it
+  docks on the right and the page uses the rest of the window; on phones it
+  starts as a button. Example: `src/prototypes/citoid-pdf-flow/DesignPanel.vue`
+  and `state.ts` (it can move to shared WMDE tooling once a second prototype
+  needs it). Other team settings can stay in ProtoWiki's settings menu.
+- **Sharing a version:** settings are saved per person. To share a set-up,
+  put it in the link (the panel's "Copy link" writes every switch, version and
+  custom copy into query parameters), or add a team version to the
+  prototype's code through a pull request.
+- **Test links:** links for test participants leave the design panel and the
+  settings menu out.
 - **Variants in tests:** user tests run on the participant's own device while
   they share their screen. Give every variant its own link and send the next
   link between tasks; there's no live control of a participant's page. Only
@@ -92,9 +100,11 @@ Wikipedia, without another prototype's ideas built in.
 | Change | Why | Upstream |
 | --- | --- | --- |
 | `AGENTS.md`: "WMDE copy" section pointing to this skill | So every agent reads these rules | Not for upstream (WMDE-specific) |
-| Visual Editor: the toolbar's Cite button (and Cite in the mobile "+" menu) opens "Add a citation" at the cursor (`VeToolbar.vue`, `VeEditor.vue`) | Fix: it did nothing; in VE it opens Citoid where the cursor is | To offer |
+| Visual Editor: the toolbar's Cite button (and Cite in the mobile "+" menu) opens "Add a citation" at the cursor, remembering the cursor when focus moves to the toolbar (`VeToolbar.vue`, `VeEditor.vue`) | Fix: it did nothing, then opened at the start of the article; in VE it opens Citoid where the cursor is | To offer |
+| Citoid looks like VE's inspector: close button on the left, centred bold title, Insert filling the head; framed tabs; regular-weight label in the small text size; the field joined to "Create" and focused on open; the popup centred under the cursor (`CitoidDialog.vue`) | Fix: it looked unlike VE | To offer |
 | Visual Editor: inserted citations keep their template and values (`data-ve-citation`); clicking a reference shows its context popup with "Edit", which opens a citation form with "Apply changes" (`engine/actions.ts`, `VeEditor.vue`, new `ReferenceFormDialog.vue`) | Fix: inserted references couldn't be edited | To offer |
-| Citoid: VE's pending look while looking up (moving stripes on the head and field, a `[…]` placeholder at the cursor) instead of a progress bar (`CitoidDialog.vue`, `VeEditor.vue`) | Fix: matches what VE shows | To offer |
+| Citoid: VE's pending look while looking up (moving stripes on the head and field) instead of a progress bar, and a `[…]` placeholder at the cursor while "Add a citation" is open (`CitoidDialog.vue`, `VeEditor.vue`) | Fix: matches what VE shows | To offer |
+| Citation previews (Citoid result, reference context popup) use the article's `mw-parser-output` styles, so links to PDFs get their icon (`CitoidDialog.vue`, `VeEditor.vue`) | Fix: the PDF icon was missing | To offer |
 | Extension points for prototypes: `provideVeExtensions` with `citoidPdfSupport`, `citoidResultFooter` and `referenceForm` (new `engine/extensions.ts`, `CitoidDialog.vue`, `VeEditor.vue`, `engine/citoid.ts`) | Generic hooks, so proposals stay in their folder | To offer |
 | `ArticleLive`: `html` prop to show fixed article HTML instead of fetching it | Generic hook for fixed test data | To offer |
 
@@ -108,8 +118,9 @@ Newest first.
 
 | Date | Decision |
 | --- | --- |
+| 2026-11-30 | Each design change in a prototype gets its own on/off switch and versions in a "Design changes" panel; the panel's link carries the whole set-up. |
 | 2026-11-30 | User tests switch variants by sending one link per variant; no live control of the participant's page. |
-| 2026-11-30 | Team controls live in the settings menu; shared versions travel in links or a variants file. |
+| 2026-11-30 | Team controls live in the settings menu; shared versions travel in links or a variants file. (Design changes later moved to their own panel, see above.) |
 | 2026-11-30 | Proposals that might add friction for experienced editors get a setting to switch them off for that group. |
 | 2026-11-30 | Suggestion Mode stays available to all user types, as in ProtoWiki. |
 | 2026-11-30 | Use Citoid's real PDF support (`pdf-support=true`) instead of simulating PDF results. |

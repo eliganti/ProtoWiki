@@ -80,10 +80,10 @@ const emit = defineEmits<{
   /** A result's footer asked to edit it in the reference form before inserting. */
   editResult: [index: number, citation: CitationValue]
   /** Citoid is looking up (VE shows a placeholder reference at the cursor meanwhile). */
-  pending: [value: boolean]
 }>()
 
 const extensions = useVeExtensions()
+const lookupInputRef = ref<InstanceType<typeof CdxTextInput> | null>(null)
 
 const isMobile = computed(() => props.skin === 'mobile')
 
@@ -152,6 +152,10 @@ watch(
     if (props.initialQuery) {
       await nextTick()
       void create()
+    } else if (!isMobile.value) {
+      // VE focuses the field when "Add a citation" opens.
+      await nextTick()
+      setTimeout(() => lookupInputRef.value?.focus(), 0)
     }
   },
 )
@@ -171,7 +175,6 @@ async function create() {
     return
   }
   loading.value = true
-  emit('pending', true)
   error.value = null
   try {
     const items: CitoidItem[] = await lookupCitation(props.host, q, { pdfSupport: extensions.citoidPdfSupport })
@@ -201,7 +204,6 @@ async function create() {
     error.value = err instanceof CitoidError ? err.kind : 'general'
   } finally {
     loading.value = false
-    emit('pending', false)
   }
 }
 
@@ -320,7 +322,8 @@ const wrapperProps = computed((): Record<string, unknown> =>
     : {
         class: 'citoid citoid--desktop',
         anchor: props.anchor,
-        placement: 'bottom-start',
+        // VE centres the inspector under the cursor (OOUI PopupWidget, align: center).
+        placement: 'bottom',
       },
 )
 </script>
@@ -331,6 +334,7 @@ const wrapperProps = computed((): Record<string, unknown> =>
       <div class="citoid__head" :class="{ 'citoid--pending': loading }">
         <CdxButton
           v-if="panel === 'lookup'"
+          class="citoid__head-btn"
           weight="quiet"
           aria-label="Cancel"
           title="Cancel"
@@ -338,12 +342,13 @@ const wrapperProps = computed((): Record<string, unknown> =>
         >
           <CdxIcon :icon="cdxIconClose" />
         </CdxButton>
-        <CdxButton v-else weight="quiet" aria-label="Back" title="Back" @click="back">
+        <CdxButton v-else class="citoid__head-btn" weight="quiet" aria-label="Back" title="Back" @click="back">
           <CdxIcon :icon="cdxIconPrevious" />
         </CdxButton>
         <div class="citoid__title">{{ title }}</div>
         <CdxButton
           v-if="hasSingleResult"
+          class="citoid__insert"
           action="progressive"
           weight="primary"
           @click="insertResult(0)"
@@ -352,6 +357,7 @@ const wrapperProps = computed((): Record<string, unknown> =>
         </CdxButton>
         <CdxButton
           v-else-if="panel === 'form'"
+          class="citoid__insert"
           action="progressive"
           weight="primary"
           :disabled="inserting || (isBasic && !(formValues.text ?? '').trim())"
@@ -375,7 +381,7 @@ const wrapperProps = computed((): Record<string, unknown> =>
             </CdxButton>
           </div>
           <!-- eslint-disable-next-line vue/no-v-html -->
-          <div class="citoid__result-preview" v-html="r.html || r.wikitext" />
+          <div class="citoid__result-preview mw-parser-output" v-html="r.html || r.wikitext" />
           <component
             :is="extensions.citoidResultFooter"
             v-if="extensions.citoidResultFooter"
@@ -395,13 +401,14 @@ const wrapperProps = computed((): Record<string, unknown> =>
         </CdxField>
       </template>
 
-      <CdxTabs v-else v-model:active="tab" class="citoid__tabs">
+      <CdxTabs v-else v-model:active="tab" framed class="citoid__tabs">
         <CdxTab name="auto" label="Automatic">
           <div class="citoid__panel">
             <CdxField :class="{ 'citoid__field--pending': loading }">
               <template #label>Enter a link or reference code (ISBN, DOI or other) to create a citation</template>
               <div class="citoid__lookup">
                 <CdxTextInput
+                  ref="lookupInputRef"
                   v-model="query"
                   class="citoid__lookup-input"
                   :class="{ 'citoid--pending': loading }"
@@ -540,20 +547,35 @@ const wrapperProps = computed((): Record<string, unknown> =>
 </style>
 
 <style scoped>
+/* VE inspector head (OOUI): close or back in a 52px cell, centred title, Insert filling the height. */
 .citoid__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: stretch;
   width: 100%;
-  padding: 4px 8px;
+  min-height: 52px;
   border-bottom: 1px solid var(--border-color-subtle, #c8ccd1);
 }
 
+.citoid__head-btn {
+  justify-self: center;
+  align-self: center;
+}
+
 .citoid__title {
-  flex: 1;
+  align-self: center;
   text-align: center;
   font-weight: var(--font-weight-bold, 700);
   font-size: var(--font-size-medium, 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.citoid__insert.cdx-button {
+  min-height: 52px;
+  border-radius: 0;
+  padding-inline: 20px;
 }
 
 .citoid--mobile .citoid__title {
@@ -561,7 +583,11 @@ const wrapperProps = computed((): Record<string, unknown> =>
 }
 
 .citoid__head-spacer {
-  width: 32px;
+  width: 52px;
+}
+
+.citoid__tabs {
+  margin: 0;
 }
 
 .citoid__body {
@@ -569,20 +595,55 @@ const wrapperProps = computed((): Record<string, unknown> =>
   overflow-y: auto;
 }
 
+/* VE inspectors on desktop use the small text size; only the title is larger. */
+.citoid:not(.citoid--mobile) .citoid__body {
+  font-size: var(--font-size-small, 14px);
+}
+
+.citoid:not(.citoid--mobile) .citoid__body :deep(.cdx-tabs__list__item),
+.citoid:not(.citoid--mobile) .citoid__body :deep(.cdx-label),
+.citoid:not(.citoid--mobile) .citoid__body :deep(.cdx-text-input__input),
+.citoid:not(.citoid--mobile) .citoid__body :deep(.cdx-search-input),
+.citoid:not(.citoid--mobile) .citoid__body :deep(.cdx-button) {
+  font-size: var(--font-size-small, 14px);
+}
+
+.citoid__body :deep(.cdx-tabs__list__item) {
+  font-family: inherit;
+}
+
 .citoid--mobile .citoid__body {
   max-height: none;
 }
 
 .citoid__panel {
-  padding: 16px;
+  padding: 12px 16px 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
+/* OOUI field labels in VE inspectors are regular weight. */
+.citoid__panel :deep(.cdx-label__label),
+.citoid__panel :deep(.cdx-label__label__text) {
+  font-weight: var(--font-weight-normal, 400);
+}
+
+/* OOUI ActionFieldLayout: the Create button is joined to the field. */
 .citoid__lookup {
   display: flex;
-  gap: 8px;
+  gap: 0;
+}
+
+.citoid__lookup :deep(.cdx-text-input__input) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.citoid__lookup > :deep(.cdx-button) {
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
 }
 
 .citoid__lookup-input {
