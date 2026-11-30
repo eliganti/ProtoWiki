@@ -9,7 +9,8 @@
  * the id of the version. The notices also carry custom copy:
  *   popup=off|<version>|custom (+ popup-text, popup-type, popup-button, popup-name)
  *   form=off|<version>|custom (+ form-text, form-type, form-name)
- * Other parameters: exp=0|1, entry=suggestion|cite, test=1.
+ * Other parameters: collapse-style=subtle|icon|text|more, focus=0|1 (descriptions
+ * open while their field is focused), exp=0|1, entry=suggestion|cite, test=1.
  *
  * To add a design change: add it to CHANGES and `defaults()` below (the panel
  * lists it), and read `design.<id>` where the change is drawn.
@@ -43,6 +44,7 @@ export type ChangeId =
   | 'hideTemplateDesc'
   | 'collapseDesc'
   | 'searchAll'
+  | 'refPreview'
   | NoticeId
 
 /** Team versions. Add one here (through a pull request) to share it with everyone. */
@@ -113,15 +115,15 @@ export const CHANGES: ChangeInfo[] = [
     offValue: 'off',
     versions: [
       {
+        id: 'collapsed',
+        name: 'Hidden at first',
+        description: 'As today, but the unused options start hidden: the button says "Show all".',
+      },
+      {
         id: 'smart',
         name: 'Current options',
         description:
           '"Current options" lists the options in use; "Show more options" opens the unused ones.',
-      },
-      {
-        id: 'collapsed',
-        name: 'Hidden at first',
-        description: 'As today, but the unused options start hidden: the button says "Show all".',
       },
     ],
   },
@@ -158,15 +160,21 @@ export const CHANGES: ChangeInfo[] = [
   {
     id: 'hideTemplateDesc',
     name: 'Hide template description',
-    today: 'The description shows under the template name ("Cite web").',
+    today:
+      'The description shows under the template name ("Cite web"), followed by "Templates are user-generated…" with a link to the template\'s page.',
     todayOn: false,
     param: 'tdesc',
     offValue: 'off',
     versions: [
       {
         id: 'info',
-        name: 'Info button',
+        name: 'Info button, popover',
         description: 'An info button next to the template name opens the description in a popover.',
+      },
+      {
+        id: 'inline',
+        name: 'Info button, in place',
+        description: 'An info button next to the template name opens the description under it.',
       },
       {
         id: 'toggle',
@@ -174,9 +182,21 @@ export const CHANGES: ChangeInfo[] = [
         description: 'A "Show description" button under the template name opens it in place.',
       },
       {
+        id: 'more',
+        name: 'First line, "More"',
+        description:
+          'The first line of the description, with "More" (as today\'s field descriptions).',
+      },
+      {
         id: 'accordion',
         name: 'Accordion',
         description: 'The template name is an accordion that opens the description.',
+      },
+      {
+        id: 'link',
+        name: 'Only a link',
+        description:
+          "No description in the form: a link next to the template name opens the template's page.",
       },
     ],
   },
@@ -210,6 +230,27 @@ export const CHANGES: ChangeInfo[] = [
     ],
   },
   {
+    id: 'refPreview',
+    name: 'Reference preview',
+    today: 'No preview: the reference shows in the article after "Insert".',
+    todayOn: false,
+    param: 'preview',
+    offValue: 'off',
+    versions: [
+      {
+        id: 'panel',
+        name: 'Bottom of the options panel',
+        description:
+          'The reference as it will look if you insert it now, with the error messages readers would see, at the bottom of the options panel.',
+      },
+      {
+        id: 'form',
+        name: 'Bottom of the form',
+        description: 'The same preview, fixed at the bottom of the form, under the fields.',
+      },
+    ],
+  },
+  {
     id: 'popupNotice',
     name: 'Notice under a PDF in "Add a citation"',
     today: 'No notice.',
@@ -235,6 +276,21 @@ const INFO = new Map(CHANGES.map((c) => [c.id, c]))
 export const changeInfo = (id: ChangeId) => INFO.get(id)!
 
 type Entry = 'cite' | 'suggestion'
+
+/** "Collapse descriptions": how the button that opens a description looks. */
+export type CollapseStyle = 'more' | 'subtle' | 'icon' | 'text'
+export const COLLAPSE_STYLES: { id: CollapseStyle; name: string; description: string }[] = [
+  { id: 'subtle', name: 'Grey text', description: 'A small grey "More" (or "Show description").' },
+  { id: 'icon', name: 'Icon', description: 'A small grey icon button; an info icon with 0 lines.' },
+  {
+    id: 'text',
+    name: 'Click the text',
+    description:
+      'The description ends with "…" and opens when clicked. With 0 lines it opens only when the field is focused.',
+  },
+  { id: 'more', name: 'Blue "More"', description: 'As today: a blue "More" button with an icon.' },
+]
+const isCollapseStyle = (v: unknown): v is CollapseStyle => COLLAPSE_STYLES.some((c) => c.id === v)
 interface ChangeState {
   on: boolean
   version: string
@@ -252,18 +308,21 @@ function defaults() {
   return {
     design: {
       panelRight: { on: true, version: 'right' },
-      hideUnused: { on: true, version: 'smart' },
+      hideUnused: { on: true, version: 'collapsed' },
       markRequired: { on: true, version: 'required' },
       descBelow: { on: true, version: 'below' },
       hideTemplateDesc: { on: true, version: 'info' },
       collapseDesc: { on: true, version: '2' },
       searchAll: { on: false, version: 'on' },
+      refPreview: { on: true, version: 'panel' },
       popupNotice: { on: true, version: 'ek' },
       formNotice: { on: true, version: 'ek' },
     } as Record<ChangeId, ChangeState>,
     local: { popupNotice: [], formNotice: [] } as Record<NoticeId, NoticeVersion[]>,
     noticeForExperienced: true,
     entry: 'cite' as Entry,
+    collapseStyle: 'subtle' as CollapseStyle,
+    expandOnFocus: true,
   }
 }
 
@@ -292,6 +351,8 @@ function load() {
     }
     d.noticeForExperienced = saved.noticeForExperienced !== false
     d.entry = saved.entry === 'suggestion' ? 'suggestion' : 'cite'
+    if (isCollapseStyle(saved.collapseStyle)) d.collapseStyle = saved.collapseStyle
+    if (typeof saved.expandOnFocus === 'boolean') d.expandOnFocus = saved.expandOnFocus
   } catch {
     /* storage unavailable */
   }
@@ -304,6 +365,8 @@ export const local = reactive<Record<NoticeId, NoticeVersion[]>>(initial.local)
 export const settings = reactive({
   noticeForExperienced: initial.noticeForExperienced,
   entry: initial.entry,
+  collapseStyle: initial.collapseStyle,
+  expandOnFocus: initial.expandOnFocus,
   /** Opened from a test link: no design panel, no settings. */
   test: false,
 })
@@ -320,6 +383,8 @@ watch(
           local,
           noticeForExperienced: settings.noticeForExperienced,
           entry: settings.entry,
+          collapseStyle: settings.collapseStyle,
+          expandOnFocus: settings.expandOnFocus,
         }),
       )
     } catch {
@@ -334,12 +399,17 @@ export function versionOf(id: ChangeId): string | null {
   return design[id].on ? design[id].version : null
 }
 
-/** Lines after which descriptions collapse; today: longer than 3 lines show 1. */
-export function collapseRule(): { over: number; show: number } {
+/** How field descriptions collapse; today: longer than 3 lines show 1, with a blue "More". */
+export function collapseRule(): {
+  over: number
+  show: number
+  style: CollapseStyle
+  onFocus: boolean
+} {
   const v = versionOf('collapseDesc')
-  if (v === null) return { over: 3, show: 1 }
+  if (v === null) return { over: 3, show: 1, style: 'more', onFocus: false }
   const n = Math.min(4, Math.max(0, parseInt(v, 10) || 0))
-  return { over: n, show: n }
+  return { over: n, show: n, style: settings.collapseStyle, onFocus: settings.expandOnFocus }
 }
 
 export function versionsOf(id: NoticeId): NoticeVersion[] {
@@ -423,6 +493,10 @@ export function applyQuery(query: Record<string, unknown>) {
   // Links made before the list of changes: options=smart|all.
   if (q('options') === 'all') design.hideUnused.on = false
   if (q('options') === 'smart') design.hideUnused = { on: true, version: 'smart' }
+  const style = q('collapse-style')
+  if (isCollapseStyle(style)) settings.collapseStyle = style
+  if (q('focus') === '0') settings.expandOnFocus = false
+  if (q('focus') === '1') settings.expandOnFocus = true
   if (q('exp') === '0') settings.noticeForExperienced = false
   if (q('exp') === '1') settings.noticeForExperienced = true
   if (q('entry') === 'suggestion' || q('entry') === 'cite') settings.entry = q('entry') as Entry
@@ -450,6 +524,8 @@ export function prototypeLink(options: { test: boolean }): string {
       params.set(c.param, design[c.id].on ? design[c.id].version : c.offValue)
     }
   }
+  params.set('collapse-style', settings.collapseStyle)
+  params.set('focus', settings.expandOnFocus ? '1' : '0')
   params.set('exp', settings.noticeForExperienced ? '1' : '0')
   if (settings.entry === 'suggestion') params.set('entry', 'suggestion')
   if (options.test) params.set('test', '1')

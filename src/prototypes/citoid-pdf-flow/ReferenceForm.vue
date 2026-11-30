@@ -42,15 +42,21 @@ import {
   cdxIconCollapse,
   cdxIconExpand,
   cdxIconInfo,
+  cdxIconLinkExternal,
   cdxIconPuzzle,
   cdxIconSubtract,
 } from '@wikimedia/codex-icons'
 
 import type { CitationValue } from '@/components/visual-editor/engine/extensions'
 
+import { citationWikitext } from '@/components/visual-editor/engine/citoid'
+
 import FieldDoc from './FieldDoc.vue'
+import { previewCitation } from './preview'
+import RefPreview from './RefPreview.vue'
 import { activeNotice, design, noticeParts, pdfUrls, versionOf } from './state'
-import { templateInfo, type TemplateField } from './templateData'
+import TemplateDoc from './TemplateDoc.vue'
+import { templateInfo, templatePageUrl, type TemplateField } from './templateData'
 
 const props = defineProps<{
   open: boolean
@@ -101,6 +107,7 @@ const mark = computed(() => versionOf('markRequired'))
 const below = computed(() => design.descBelow.on)
 const templateDesc = computed(() => versionOf('hideTemplateDesc'))
 const templateDescOpen = ref(false)
+const templatePage = computed(() => templatePageUrl(props.host, template.value))
 const infoButton = ref<InstanceType<typeof CdxButton> | null>(null)
 const infoOpen = ref(false)
 
@@ -271,9 +278,17 @@ async function jumpTo(key: string) {
   scrollFormTo(key, true)
 }
 
+/** The field whose input has focus ("collapseDesc" can open its description). */
+const focusedKey = ref<string | null>(null)
+
+function onFormBlur(key: string) {
+  if (focusedKey.value === key) focusedKey.value = null
+}
+
 /** The row of the field you're in turns blue; the list scrolls only when it's out of view. */
 function onFormFocus(key: string) {
   selected.value = key
+  focusedKey.value = key
   nextTick(() => {
     const row = panelScroll.value?.querySelector<HTMLElement>(`[data-option="${key}"]`)
     const box = panelScroll.value?.getBoundingClientRect()
@@ -289,6 +304,56 @@ function result(): CitationValue {
     .filter(([, v]) => v)
   return { template: template.value, params: [...params, ...extras.value] }
 }
+
+/** "refPreview": the reference as it will look, rendered by the wiki while you type. */
+const previewMode = computed(() => versionOf('refPreview'))
+const previewHtml = ref('')
+const previewState = ref<'idle' | 'loading' | 'error'>('idle')
+const previewWikitext = computed(() =>
+  props.open && template.value && !loading.value
+    ? citationWikitext(template.value, result().params)
+    : '',
+)
+let previewTimer: ReturnType<typeof setTimeout> | undefined
+let previewController: AbortController | null = null
+watch(
+  [previewWikitext, previewMode],
+  ([wikitext, mode]) => {
+    clearTimeout(previewTimer)
+    previewController?.abort()
+    if (!mode || !wikitext) return
+    previewState.value = 'loading'
+    previewTimer = setTimeout(
+      async () => {
+        const controller = new AbortController()
+        previewController = controller
+        try {
+          const html = await previewCitation(
+            props.host,
+            props.pageTitle,
+            wikitext,
+            controller.signal,
+          )
+          if (previewController === controller) {
+            previewHtml.value = html
+            previewState.value = 'idle'
+          }
+        } catch {
+          if (previewController === controller && !controller.signal.aborted)
+            previewState.value = 'error'
+        }
+      },
+      previewHtml.value ? 500 : 0,
+    )
+  },
+  { immediate: true },
+)
+watch(
+  () => props.open,
+  (open) => {
+    if (!open) previewHtml.value = ''
+  },
+)
 
 const openModel = computed({
   get: () => props.open,
@@ -324,61 +389,77 @@ const openModel = computed({
     </template>
 
     <div class="ref-form__split">
-      <div ref="formScroll" class="ref-form__fields">
-        <CdxMessage
-          v-if="showNotice && formNotice"
-          :type="formNotice.type"
-          class="ref-form__notice"
-        >
-          <template v-for="(p, i) in parts" :key="i">
-            <a v-if="p.field" href="#" class="ref-form__jump" @click.prevent="jumpTo(p.field)">{{
-              p.text
-            }}</a>
-            <strong v-else-if="p.bracket">{{ p.text }}</strong>
-            <template v-else>{{ p.text }}</template>
-          </template>
-        </CdxMessage>
-
-        <div class="ref-form__template">
-          <!-- "hideTemplateDesc" accordion: the template name opens the description. -->
-          <CdxAccordion
-            v-if="templateDesc === 'accordion' && description"
-            class="ref-form__template-accordion"
-            separation="minimal"
+      <div class="ref-form__main">
+        <div ref="formScroll" class="ref-form__fields">
+          <CdxMessage
+            v-if="showNotice && formNotice"
+            :type="formNotice.type"
+            class="ref-form__notice"
           >
-            <template #title>
-              <span class="ref-form__template-name">
+            <template v-for="(p, i) in parts" :key="i">
+              <a v-if="p.field" href="#" class="ref-form__jump" @click.prevent="jumpTo(p.field)">{{
+                p.text
+              }}</a>
+              <strong v-else-if="p.bracket">{{ p.text }}</strong>
+              <template v-else>{{ p.text }}</template>
+            </template>
+          </CdxMessage>
+
+          <div class="ref-form__template">
+            <!-- "hideTemplateDesc" accordion: the template name opens the description. -->
+            <CdxAccordion
+              v-if="templateDesc === 'accordion' && description"
+              class="ref-form__template-accordion"
+              separation="minimal"
+            >
+              <template #title>
+                <span class="ref-form__template-name">
+                  <CdxIcon :icon="cdxIconPuzzle" size="small" />
+                  <span>{{ template }}</span>
+                </span>
+              </template>
+              <div class="ref-form__template-doc">
+                <TemplateDoc :description="description" :template="template" :host="host" />
+              </div>
+            </CdxAccordion>
+
+            <template v-else>
+              <div class="ref-form__template-name">
                 <CdxIcon :icon="cdxIconPuzzle" size="small" />
                 <span>{{ template }}</span>
-              </span>
-            </template>
-            <p class="ref-form__template-description">{{ description }}</p>
-          </CdxAccordion>
+                <!-- "hideTemplateDesc" info button: a popover, or the description under it. -->
+                <CdxButton
+                  v-if="(templateDesc === 'info' || templateDesc === 'inline') && description"
+                  ref="infoButton"
+                  weight="quiet"
+                  size="small"
+                  class="ref-form__template-info"
+                  :aria-label="`About ${template}`"
+                  :aria-expanded="templateDesc === 'info' ? infoOpen : templateDescOpen"
+                  @click="
+                    templateDesc === 'info'
+                      ? (infoOpen = !infoOpen)
+                      : (templateDescOpen = !templateDescOpen)
+                  "
+                >
+                  <CdxIcon :icon="cdxIconInfo" />
+                </CdxButton>
+                <!-- "hideTemplateDesc" link: only the template's page. -->
+                <a
+                  v-if="templateDesc === 'link'"
+                  class="ref-form__template-link"
+                  :href="templatePage"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  Template page
+                  <CdxIcon :icon="cdxIconLinkExternal" size="x-small" />
+                </a>
+              </div>
 
-          <template v-else>
-            <div class="ref-form__template-name">
-              <CdxIcon :icon="cdxIconPuzzle" size="small" />
-              <span>{{ template }}</span>
-              <!-- "hideTemplateDesc" info button: the description in a popover. -->
+              <!-- "hideTemplateDesc" toggle: "Show description" opens it in place. -->
               <CdxButton
-                v-if="templateDesc === 'info' && description"
-                ref="infoButton"
-                weight="quiet"
-                size="small"
-                class="ref-form__template-info"
-                aria-label="About this template"
-                :aria-expanded="infoOpen"
-                @click="infoOpen = !infoOpen"
-              >
-                <CdxIcon :icon="cdxIconInfo" />
-              </CdxButton>
-            </div>
-            <p v-if="description && !templateDesc" class="ref-form__template-description">
-              {{ description }}
-            </p>
-            <!-- "hideTemplateDesc" toggle: "Show description" opens it in place. -->
-            <template v-if="description && templateDesc === 'toggle'">
-              <CdxButton
+                v-if="description && templateDesc === 'toggle'"
                 weight="quiet"
                 action="progressive"
                 size="small"
@@ -389,147 +470,106 @@ const openModel = computed({
                 <CdxIcon :icon="templateDescOpen ? cdxIconCollapse : cdxIconExpand" />
                 {{ templateDescOpen ? 'Hide description' : 'Show description' }}
               </CdxButton>
-              <p v-if="templateDescOpen" class="ref-form__template-description">
-                {{ description }}
-              </p>
+
+              <!-- Today, or opened with the info button or "Show description". -->
+              <div
+                v-if="
+                  description &&
+                  (!templateDesc ||
+                    ((templateDesc === 'inline' || templateDesc === 'toggle') && templateDescOpen))
+                "
+                class="ref-form__template-doc"
+              >
+                <TemplateDoc :description="description" :template="template" :host="host" />
+              </div>
+
+              <!-- "hideTemplateDesc" more: the first line, with "More". -->
+              <FieldDoc
+                v-if="description && templateDesc === 'more'"
+                :over="1"
+                :show="1"
+                ignore-focus
+                class="ref-form__template-doc"
+              >
+                <TemplateDoc :description="description" :template="template" :host="host" />
+              </FieldDoc>
             </template>
-          </template>
 
-          <CdxPopover
-            v-if="templateDesc === 'info' && description"
-            v-model:open="infoOpen"
-            :anchor="infoButton"
-            placement="bottom-start"
-            :title="template"
-            use-close-button
-            class="ref-form__template-popover"
+            <CdxPopover
+              v-if="templateDesc === 'info' && description"
+              v-model:open="infoOpen"
+              :anchor="infoButton"
+              placement="bottom-start"
+              :title="template"
+              use-close-button
+              class="ref-form__template-popover"
+            >
+              <div class="ref-form__template-doc">
+                <TemplateDoc :description="description" :template="template" :host="host" />
+              </div>
+            </CdxPopover>
+          </div>
+
+          <p v-if="loading" class="ref-form__loading">Loading the template's fields…</p>
+
+          <CdxField
+            v-for="f in formFields"
+            :key="f.key"
+            :data-field="f.key"
+            class="ref-form__field"
+            :optional="!!flagFor(f)"
+            :optional-flag="flagFor(f)"
           >
-            {{ description }}
-          </CdxPopover>
+            <template #label>{{ f.label }}</template>
+            <template v-if="!below && docFor(f).length" #description>
+              <FieldDoc :focused="focusedKey === f.key">
+                <p v-for="(d, i) in docFor(f)" :key="i">{{ d }}</p>
+              </FieldDoc>
+            </template>
+            <CdxTextInput
+              v-model="values[f.key]"
+              @focus="onFormFocus(f.key)"
+              @blur="onFormBlur(f.key)"
+            />
+            <template v-if="below && docFor(f).length" #help-text>
+              <FieldDoc :focused="focusedKey === f.key">
+                <p v-for="(d, i) in docFor(f)" :key="i">{{ d }}</p>
+              </FieldDoc>
+            </template>
+          </CdxField>
         </div>
-
-        <p v-if="loading" class="ref-form__loading">Loading the template's fields…</p>
-
-        <CdxField
-          v-for="f in formFields"
-          :key="f.key"
-          :data-field="f.key"
-          class="ref-form__field"
-          :optional="!!flagFor(f)"
-          :optional-flag="flagFor(f)"
-        >
-          <template #label>{{ f.label }}</template>
-          <template v-if="!below && docFor(f).length" #description>
-            <FieldDoc :paragraphs="docFor(f)" />
-          </template>
-          <CdxTextInput v-model="values[f.key]" @focus="onFormFocus(f.key)" />
-          <template v-if="below && docFor(f).length" #help-text>
-            <FieldDoc :paragraphs="docFor(f)" />
-          </template>
-        </CdxField>
+        <!-- "refPreview" at the bottom of the form. -->
+        <RefPreview v-if="previewMode === 'form'" :html="previewHtml" :state="previewState" />
       </div>
 
-      <div ref="panelScroll" class="ref-form__panel" aria-label="Template options">
-        <!-- "searchAll": the search at the top of the panel. -->
-        <CdxSearchInput
-          v-if="searchAll"
-          v-model="query"
-          :placeholder="smart ? 'Search all options' : 'Find field'"
-          :aria-label="smart ? 'Search all options' : 'Find field'"
-        />
+      <div class="ref-form__side">
+        <div ref="panelScroll" class="ref-form__panel" aria-label="Template options">
+          <!-- "searchAll": the search at the top of the panel. -->
+          <CdxSearchInput
+            v-if="searchAll"
+            v-model="query"
+            :placeholder="smart ? 'Search all options' : 'Find field'"
+            :aria-label="smart ? 'Search all options' : 'Find field'"
+          />
 
-        <!-- Today's list ("hideUnused" off), or with unused options hidden at first ('collapsed'). -->
-        <template v-if="!smart">
-          <CdxButton
-            v-if="!searchingAll"
-            weight="quiet"
-            action="progressive"
-            class="ref-form__more"
-            :disabled="!hasUnused && !hidingUnused"
-            @click="toggleHiding"
-          >
-            {{ hidingUnused ? 'Show all' : 'Hide unused' }}
-          </CdxButton>
-          <p v-if="searchingAll && !listOptions.length" class="ref-form__hint" aria-live="polite">
-            No options match
-          </p>
-          <ul class="ref-form__options">
-            <li
-              v-for="f in listOptions"
-              :key="f.key"
-              :data-option="f.key"
-              class="ref-form__option"
-              :class="{ 'ref-form__option--selected': selected === f.key }"
+          <!-- Today's list ("hideUnused" off), or with unused options hidden at first ('collapsed'). -->
+          <template v-if="!smart">
+            <CdxButton
+              v-if="!searchingAll"
+              weight="quiet"
+              action="progressive"
+              class="ref-form__more"
+              :disabled="!hasUnused && !hidingUnused"
+              @click="toggleHiding"
             >
-              <CdxCheckbox
-                :model-value="inUse.has(f.key)"
-                :disabled="f.required"
-                @update:model-value="(v: boolean) => setInUse(f.key, v, 'unused')"
-              >
-                {{ f.label }}
-              </CdxCheckbox>
-            </li>
-          </ul>
-        </template>
-
-        <!-- "hideUnused" 'smart': Current options, then "Show more options". -->
-        <template v-else>
-          <h3 class="ref-form__panel-title">Current options</h3>
-          <p
-            v-if="searchingAll && !current.length && !unused.length"
-            class="ref-form__hint"
-            aria-live="polite"
-          >
-            No options match
-          </p>
-          <ul class="ref-form__options">
-            <li
-              v-for="f in current"
-              :key="f.key"
-              :data-option="f.key"
-              class="ref-form__option"
-              :class="{ 'ref-form__option--selected': selected === f.key }"
-            >
-              <CdxCheckbox
-                :model-value="inUse.has(f.key)"
-                :disabled="f.required"
-                @update:model-value="(v: boolean) => setInUse(f.key, v, 'current')"
-              >
-                {{ f.label }}
-              </CdxCheckbox>
-            </li>
-          </ul>
-
-          <CdxButton
-            v-if="!searchingAll"
-            weight="quiet"
-            action="progressive"
-            class="ref-form__more"
-            :aria-expanded="moreOpen"
-            @click="toggleMore"
-          >
-            <CdxIcon :icon="moreOpen ? cdxIconSubtract : cdxIconAdd" />
-            {{ moreOpen ? 'Hide unused options' : 'Show more options' }}
-          </CdxButton>
-
-          <div v-if="showMore" class="ref-form__more-body">
-            <template v-if="!searchAll">
-              <CdxSearchInput
-                v-model="query"
-                placeholder="Search options"
-                aria-label="Search unused options"
-              />
-              <p v-if="alreadyInUse.length" class="ref-form__hint" aria-live="polite">
-                Already in Current options: {{ alreadyInUse.map((f) => f.label).join(', ') }}
-              </p>
-              <p v-else-if="q && !unused.length" class="ref-form__hint" aria-live="polite">
-                No options match
-              </p>
-            </template>
-            <h3 v-else-if="unused.length" class="ref-form__panel-title">Unused options</h3>
-            <ul class="ref-form__options" aria-label="Unused options">
+              {{ hidingUnused ? 'Show all' : 'Hide unused' }}
+            </CdxButton>
+            <p v-if="searchingAll && !listOptions.length" class="ref-form__hint" aria-live="polite">
+              No options match
+            </p>
+            <ul class="ref-form__options">
               <li
-                v-for="f in unused"
+                v-for="f in listOptions"
                 :key="f.key"
                 :data-option="f.key"
                 class="ref-form__option"
@@ -537,14 +577,91 @@ const openModel = computed({
               >
                 <CdxCheckbox
                   :model-value="inUse.has(f.key)"
+                  :disabled="f.required"
                   @update:model-value="(v: boolean) => setInUse(f.key, v, 'unused')"
                 >
                   {{ f.label }}
                 </CdxCheckbox>
               </li>
             </ul>
-          </div>
-        </template>
+          </template>
+
+          <!-- "hideUnused" 'smart': Current options, then "Show more options". -->
+          <template v-else>
+            <h3 class="ref-form__panel-title">Current options</h3>
+            <p
+              v-if="searchingAll && !current.length && !unused.length"
+              class="ref-form__hint"
+              aria-live="polite"
+            >
+              No options match
+            </p>
+            <ul class="ref-form__options">
+              <li
+                v-for="f in current"
+                :key="f.key"
+                :data-option="f.key"
+                class="ref-form__option"
+                :class="{ 'ref-form__option--selected': selected === f.key }"
+              >
+                <CdxCheckbox
+                  :model-value="inUse.has(f.key)"
+                  :disabled="f.required"
+                  @update:model-value="(v: boolean) => setInUse(f.key, v, 'current')"
+                >
+                  {{ f.label }}
+                </CdxCheckbox>
+              </li>
+            </ul>
+
+            <CdxButton
+              v-if="!searchingAll"
+              weight="quiet"
+              action="progressive"
+              class="ref-form__more"
+              :aria-expanded="moreOpen"
+              @click="toggleMore"
+            >
+              <CdxIcon :icon="moreOpen ? cdxIconSubtract : cdxIconAdd" />
+              {{ moreOpen ? 'Hide unused options' : 'Show more options' }}
+            </CdxButton>
+
+            <div v-if="showMore" class="ref-form__more-body">
+              <template v-if="!searchAll">
+                <CdxSearchInput
+                  v-model="query"
+                  placeholder="Search options"
+                  aria-label="Search unused options"
+                />
+                <p v-if="alreadyInUse.length" class="ref-form__hint" aria-live="polite">
+                  Already in Current options: {{ alreadyInUse.map((f) => f.label).join(', ') }}
+                </p>
+                <p v-else-if="q && !unused.length" class="ref-form__hint" aria-live="polite">
+                  No options match
+                </p>
+              </template>
+              <h3 v-else-if="unused.length" class="ref-form__panel-title">Unused options</h3>
+              <ul class="ref-form__options" aria-label="Unused options">
+                <li
+                  v-for="f in unused"
+                  :key="f.key"
+                  :data-option="f.key"
+                  class="ref-form__option"
+                  :class="{ 'ref-form__option--selected': selected === f.key }"
+                >
+                  <CdxCheckbox
+                    :model-value="inUse.has(f.key)"
+                    @update:model-value="(v: boolean) => setInUse(f.key, v, 'unused')"
+                  >
+                    {{ f.label }}
+                  </CdxCheckbox>
+                </li>
+              </ul>
+            </div>
+          </template>
+        </div>
+        <!-- "refPreview" at the bottom of the options panel. -->
+        <RefPreview v-if="previewMode === 'panel'" :html="previewHtml" :state="previewState" />
       </div>
     </div>
   </CdxDialog>
@@ -607,9 +724,19 @@ const openModel = computed({
   min-height: 0;
 }
 
+/* Each column scrolls on its own; "refPreview" can sit at the bottom of either. */
+.ref-form__main,
+.ref-form__side {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .ref-form__fields,
 .ref-form__panel {
   min-width: 0;
+  flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -641,6 +768,40 @@ const openModel = computed({
   margin-inline-start: -4px;
 }
 
+.ref-form__template-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: var(--spacing-50, 8px);
+  font-weight: var(--font-weight-normal, 400);
+  font-size: var(--font-size-small, 14px);
+}
+
+.ref-form__template-link .cdx-icon {
+  color: inherit;
+}
+
+/* The template's description (TemplateDoc): small and subtle, as in today's dialog. */
+.ref-form__template-doc {
+  margin-top: var(--spacing-25, 4px);
+  color: var(--color-subtle, #54595d);
+  font-size: var(--font-size-small, 14px);
+  line-height: var(--line-height-small, 22px);
+}
+
+.ref-form__template-doc :deep(.template-doc) {
+  margin: 0;
+}
+
+.ref-form__template-doc :deep(.template-doc + .template-doc) {
+  margin-top: var(--spacing-50, 8px);
+}
+
+.ref-form__template-popover .ref-form__template-doc {
+  margin: 0;
+  color: inherit;
+}
+
 .ref-form__template-toggle {
   margin: var(--spacing-25, 4px) 0 0 -6px;
 }
@@ -665,9 +826,12 @@ const openModel = computed({
   font-size: var(--font-size-small, 14px);
 }
 
+.ref-form__side {
+  border-inline-start: 1px solid var(--border-color-subtle, #c8ccd1);
+}
+
 .ref-form__panel {
   padding: var(--spacing-100, 16px) var(--spacing-75, 12px);
-  border-inline-start: 1px solid var(--border-color-subtle, #c8ccd1);
   display: flex;
   flex-direction: column;
   gap: var(--spacing-50, 8px);
@@ -709,8 +873,10 @@ const openModel = computed({
   background: var(--background-color-progressive-subtle--hover, #dce3f9);
 }
 
+/* Quiet buttons in the list line up with the checkboxes (icon over checkbox). */
 .ref-form__more {
   align-self: flex-start;
+  margin-inline-start: -6px;
 }
 
 .ref-form__more-body {
@@ -730,7 +896,7 @@ const openModel = computed({
   grid-template-columns: 250px minmax(0, 1fr);
 }
 
-.ref-form--panel-left .ref-form__panel {
+.ref-form--panel-left .ref-form__side {
   order: -1;
   border-inline-start: 0;
   border-inline-end: 1px solid var(--border-color-subtle, #c8ccd1);
@@ -748,9 +914,13 @@ const openModel = computed({
   grid-template-rows: minmax(0, 1fr) auto;
 }
 
-.ref-form--mobile .ref-form__panel {
+.ref-form--mobile .ref-form__side {
   border-inline-start: 0;
   border-top: 1px solid var(--border-color-subtle, #c8ccd1);
+  max-height: 45vh;
+}
+
+.ref-form--mobile .ref-form__panel {
   max-height: 200px;
 }
 

@@ -98,3 +98,9 @@ export function templateInfo(host: string, template: string): Promise<TemplateIn
   }
   return cache.get(key)!
 }
+
+/** The template's page on the wiki, e.g. https://en.wikipedia.org/wiki/Template:Cite_web. */
+export function templatePageUrl(host: string, template: string): string {
+  const title = `Template:${template.trim().replace(/ /g, '_')}`
+  return `https://${host}/wiki/${encodeURIComponent(title).replace(/%3A/g, ':')}`
+}

@@ -35,6 +35,7 @@ import {
 
 import {
   CHANGES,
+  COLLAPSE_STYLES,
   MESSAGE_TYPES,
   copyVersion,
   deleteVersion,
@@ -255,22 +256,40 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
                 Off. Switch it on to see your choices below on the page.
               </p>
 
-              <!-- Collapse descriptions: the number of lines. -->
-              <CdxField v-if="c.kind === 'lines'">
-                <template #label>Collapse after (lines)</template>
-                <CdxTextInput
-                  :model-value="design[c.id].version"
-                  input-type="number"
-                  min="0"
-                  max="4"
-                  class="design-panel__lines"
-                  @update:model-value="(v: string) => setLines(c, v)"
-                />
-                <template #help-text>
-                  0 to 4. Longer descriptions show this many lines, with "More"; with 0, only a
-                  "Show description" button.
-                </template>
-              </CdxField>
+              <!-- Collapse descriptions: the number of lines, the button, opening on focus. -->
+              <template v-if="c.kind === 'lines'">
+                <CdxField>
+                  <template #label>Collapse after (lines)</template>
+                  <CdxTextInput
+                    :model-value="design[c.id].version"
+                    input-type="number"
+                    min="0"
+                    max="4"
+                    class="design-panel__lines"
+                    @update:model-value="(v: string) => setLines(c, v)"
+                  />
+                  <template #help-text>
+                    0 to 4. Longer descriptions show this many lines and a button; with 0, only the
+                    button.
+                  </template>
+                </CdxField>
+                <CdxField is-fieldset>
+                  <template #label>Button style</template>
+                  <CdxRadio
+                    v-for="st in COLLAPSE_STYLES"
+                    :key="st.id"
+                    v-model="settings.collapseStyle"
+                    name="design-collapse-style"
+                    :input-value="st.id"
+                  >
+                    {{ st.name }}
+                    <template #description>{{ st.description }}</template>
+                  </CdxRadio>
+                </CdxField>
+                <CdxCheckbox v-model="settings.expandOnFocus">
+                  Show the full description while the field is focused
+                </CdxCheckbox>
+              </template>
 
               <!-- Notices: versions and their copy. -->
               <template v-else-if="c.kind === 'notice'">

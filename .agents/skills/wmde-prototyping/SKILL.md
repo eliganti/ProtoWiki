@@ -59,6 +59,10 @@ Checked in VisualEditor's code on 30 November 2026 (`ve.ui.MWParameterPage`,
 `ve.ui.MWExpandableContentElement`, `ve.ui.MWTransclusionOutlineTemplateWidget`,
 `ve.ui.DesktopContext`):
 
+- The template's description sits under its name, followed by "Templates are
+  user-generated and may lack complete descriptions. There might be
+  additional information on this template's page." with a link to the
+  template's page (new tab).
 - A field's description sits between its label and the input. Required
   fields add "Field is required." to it.
 - Descriptions longer than 3 lines show 1 line, with a quiet "More" button
@@ -66,6 +70,7 @@ Checked in VisualEditor's code on 30 November 2026 (`ve.ui.MWParameterPage`,
 - The options sidebar has "Find field" (searching names, aliases, labels and
   descriptions) and a "Hide unused" / "Show all" button, once a template has 4
   or more options. For a single template, all options show at first.
+- There's no preview of the reference in the template dialog.
 - Context popups (such as "Add a citation") never flip above the cursor; the
   page scrolls so they fit. They stay inside the editing surface (on Vector
   2022 with 3px padding).
@@ -140,6 +145,7 @@ Newest first.
 
 | Date | Decision |
 | --- | --- |
+| 2026-11-30 | The reference form also gets a switchable reference preview (bottom of the options panel or of the form), rendered by the wiki with the citation template's own styles, so its error messages show as readers will see them. Collapsed descriptions get calmer button styles and open while their field is focused. |
 | 2026-11-30 | The reference form's proposals are separate switches: options panel side, hiding unused options, marking required fields ("(required)", or the Codex "(optional)"), descriptions below fields, hiding the template description, collapsing descriptions after 0–4 lines, the search field. |
 | 2026-11-30 | Each design change in a prototype gets its own on/off switch and versions in a "Design changes" panel; the panel's link carries the whole set-up. |
 | 2026-11-30 | User tests switch variants by sending one link per variant; no live control of the participant's page. |
