@@ -1311,6 +1311,11 @@ function onSaved(_summary: string, options: { watchPage: boolean }) {
 
 /** `finding: null` = opened from the toolbar's Cite button, at the cursor. */
 const citoid = ref<{ finding: Finding | null; anchor: HTMLElement | null; replace: boolean; query?: string } | null>(null)
+/** The popup points at the visible `[…]` placeholder (its box sits higher than the wrapper around it). */
+const citoidPopupAnchor = computed(() => {
+  const a = citoid.value?.anchor ?? null
+  return a?.querySelector<HTMLElement>(':scope > .ve-ref-pending') ?? a
+})
 let caretAnchor: HTMLElement | null = null
 const extensions = useVeExtensions()
 const citoidDialogRef = ref<InstanceType<typeof CitoidDialog> | null>(null)
@@ -1977,7 +1982,7 @@ const titleFor = (f: Finding) =>
       :skin="skin"
       :host="page.host"
       :page-title="page.title"
-      :anchor="citoid?.anchor ?? null"
+      :anchor="citoidPopupAnchor"
       :container="surfaceRef"
       :replace="citoid?.replace"
       :initial-query="citoid?.query"
@@ -2044,6 +2049,15 @@ const titleFor = (f: Finding) =>
 .ve-editor__surface sup.mw-ref.ve-ref--focused {
   background: var(--background-color-progressive-subtle, #f1f4fd);
   border-radius: 2px;
+}
+
+/* VE's context popups sit close under what they point at, and their arrow opens into the popup. */
+.ve-ref-context.cdx-popover {
+  margin-top: -5px;
+}
+
+.ve-ref-context .cdx-popover__arrow {
+  margin-top: 2px;
 }
 
 .ve-ref-context.cdx-popover {

@@ -485,6 +485,8 @@ const wrapperProps = computed((): Record<string, unknown> =>
   width: 400px;
   max-width: calc(100vw - 32px);
   padding: 0;
+  /* VE's popup sits close under the cursor: the arrow's tip almost touches the […]. */
+  margin-top: -5px;
 }
 
 .citoid--desktop .cdx-popover__header {
