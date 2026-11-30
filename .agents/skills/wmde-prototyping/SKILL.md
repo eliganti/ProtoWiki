@@ -71,6 +71,11 @@ Wikipedia, without another prototype's ideas built in.
   put it in the link (query parameters such as `?copy=…`), or in a variants
   file in the prototype's folder, changed through a pull request.
 - **Test links:** links for test participants leave the settings menu out.
+- **Variants in tests:** user tests run on the participant's own device while
+  they share their screen. Give every variant its own link and send the next
+  link between tasks; there's no live control of a participant's page. Only
+  when that fails does the facilitator run the prototype on their own device
+  and share it.
 
 ## 5. Process
 
@@ -94,6 +99,7 @@ Newest first.
 
 | Date | Decision |
 | --- | --- |
+| 2026-11-30 | User tests switch variants by sending one link per variant; no live control of the participant's page. |
 | 2026-11-30 | Team controls live in the settings menu; shared versions travel in links or a variants file. |
 | 2026-11-30 | Proposals that might add friction for experienced editors get a setting to switch them off for that group. |
 | 2026-11-30 | Suggestion Mode stays available to all user types, as in ProtoWiki. |
