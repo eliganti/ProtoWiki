@@ -1,0 +1,101 @@
+---
+name: wmde-prototyping
+description: The WMDE design team's rules for building prototypes in its copy of ProtoWiki. Prototype proposals stay in their own folder under src/prototypes/; shared code only gets fixes that make ProtoWiki match today's Wikipedia, offered back to wikimedia/ProtoWiki. Also covers using real Wikimedia services instead of simulations (such as Citoid's PDF support), who sees what, team controls in the settings menu, and the review process. Use before creating or changing any prototype, before editing anything outside src/prototypes/, and when deciding whether to simulate a service.
+---
+
+# WMDE prototyping rules
+
+These are decisions the WMDE design team made for its copy of ProtoWiki. They
+come on top of ProtoWiki's own skills. Where they differ, these rules win in
+this repository.
+
+This copy is the team's starting point for every prototype. When a new copy is
+set up (for example under a WMDE organization), bring this folder and the
+"WMDE copy" section of `AGENTS.md` along.
+
+## 1. Keep prototypes separate from shared code
+
+A new prototype must start from a clean ProtoWiki that behaves like today's
+Wikipedia, without another prototype's ideas built in.
+
+- **Proposals live in the prototype's folder.** Everything that is a design
+  proposal goes in `src/prototypes/<prototype>/`: components, data, styles,
+  settings panels. Examples: a new notice, a redesigned reference form, copy
+  variants, a prototype-specific setting.
+- **Shared code only gets fixes.** Shared code (`src/components/`,
+  `src/composables/`, `src/styles/`, `src/config.ts`, `src/theme.ts` and the
+  like) changes only to make ProtoWiki behave more like the real Wikipedia.
+  Examples: the VisualEditor Cite button opening Citoid at the cursor;
+  inserted references keeping their template values, so they can be edited.
+- **Fixes are generic.** A shared fix has no prototype-specific behaviour or
+  names. When a prototype needs to change shared behaviour, add a small generic
+  hook (a prop, slot or event) and build the behaviour in the prototype's
+  folder.
+- **Fixes go upstream.** Offer every shared fix to
+  [wikimedia/ProtoWiki](https://github.com/wikimedia/ProtoWiki) as a pull
+  request, so this copy doesn't drift. List it in the table below until it's
+  merged there.
+- **When in doubt, it's a proposal.** Keep it in the prototype's folder and
+  ask the designer.
+
+## 2. Use real services where they exist
+
+- **Real before simulated.** Prefer real Wikimedia services, including their
+  test features, over simulations.
+- **Example, Citoid's PDF support:** add `pdf-support=true` to the Citoid
+  request (`/api/rest_v1/data/citation/mediawiki/<url>?pdf-support=true`). For
+  a PDF, the result has `"source": ["pdf-mvp"]` and the hostname as both
+  `title` and `websiteTitle`. Checked on 30 November 2026. It's the same switch
+  testwiki uses (`CitoidPDFSupport` in the Citoid extension).
+- **Simulate only what doesn't exist yet,** and make that visible to the team,
+  for example in the prototype's settings panel.
+- **Data for tests:** use fixed article data for user tests, so every
+  participant sees the same and API rate limits can't break a session. Live
+  articles (`?title=`) are fine for exploring.
+
+## 3. Who sees what
+
+- **Keep ProtoWiki's defaults** for which user types see a feature, unless the
+  prototype is about changing that. Example: Suggestion Mode stays available
+  to all user types.
+- **Experienced editors:** the team avoids adding friction to existing flows
+  for experienced editors. A proposal that might add some gets a setting to
+  switch it off for experienced editors, so tests can compare both.
+
+## 4. Team controls
+
+- **In the settings menu:** controls for the team (copy variants, behaviour
+  switches) go in a panel of ProtoWiki's settings menu, built in the
+  prototype's folder.
+- **Sharing a version:** settings are saved per person. To share a version,
+  put it in the link (query parameters such as `?copy=…`), or in a variants
+  file in the prototype's folder, changed through a pull request.
+- **Test links:** links for test participants leave the settings menu out.
+
+## 5. Process
+
+- **One branch and pull request per change.** The pull request's preview link
+  (with a QR code for phones) is where designers review.
+- **Check before review:** desktop, mobile (`?skin=mobile`) and dark mode.
+- **A person merges.** Gallery titles and descriptions are written by the
+  designer, never generated (ProtoWiki's rule, see
+  `protowiki-create-prototype`).
+- **Copy** follows the Codex style guide (`codex-style-guide`).
+
+## Shared-code changes in this copy
+
+| Change | Why | Upstream |
+| --- | --- | --- |
+| `AGENTS.md`: "WMDE copy" section pointing to this skill | So every agent reads these rules | Not for upstream (WMDE-specific) |
+
+## Decision log
+
+Newest first.
+
+| Date | Decision |
+| --- | --- |
+| 2026-11-30 | Team controls live in the settings menu; shared versions travel in links or a variants file. |
+| 2026-11-30 | Proposals that might add friction for experienced editors get a setting to switch them off for that group. |
+| 2026-11-30 | Suggestion Mode stays available to all user types, as in ProtoWiki. |
+| 2026-11-30 | Use Citoid's real PDF support (`pdf-support=true`) instead of simulating PDF results. |
+| 2026-11-30 | Prototype proposals live only in their folder; shared code only gets fixes that match today's Wikipedia, offered upstream. |

@@ -140,3 +140,11 @@ mirrors [FakeMediaWiki `wiki-signals`](https://github.com/TodePond/FakeMediaWiki
 
 If something feels missing, the answer is almost always: write a new
 skill, or extend an existing one's `references/`.
+
+## WMDE copy
+
+This is the WMDE design team's copy of ProtoWiki. Before creating or changing
+a prototype, or editing anything outside `src/prototypes/`, follow
+[`wmde-prototyping`](.agents/skills/wmde-prototyping/SKILL.md): proposals stay
+in the prototype's own folder, and shared code only gets fixes that make
+ProtoWiki match today's Wikipedia, offered back to wikimedia/ProtoWiki.
