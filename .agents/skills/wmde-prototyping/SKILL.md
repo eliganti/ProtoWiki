@@ -53,6 +53,23 @@ Wikipedia, without another prototype's ideas built in.
   participant sees the same and API rate limits can't break a session. Live
   articles (`?title=`) are fine for exploring.
 
+### Today's VisualEditor template dialog, for comparison
+
+Checked in VisualEditor's code on 30 November 2026 (`ve.ui.MWParameterPage`,
+`ve.ui.MWExpandableContentElement`, `ve.ui.MWTransclusionOutlineTemplateWidget`,
+`ve.ui.DesktopContext`):
+
+- A field's description sits between its label and the input. Required
+  fields add "Field is required." to it.
+- Descriptions longer than 3 lines show 1 line, with a quiet "More" button
+  ("Less" when open).
+- The options sidebar has "Find field" (searching names, aliases, labels and
+  descriptions) and a "Hide unused" / "Show all" button, once a template has 4
+  or more options. For a single template, all options show at first.
+- Context popups (such as "Add a citation") never flip above the cursor; the
+  page scrolls so they fit. They stay inside the editing surface (on Vector
+  2022 with 3px padding).
+
 ## 3. Who sees what
 
 - **Keep ProtoWiki's defaults** for which user types see a feature, unless the
@@ -66,13 +83,17 @@ Wikipedia, without another prototype's ideas built in.
 
 - **One switch per design change.** A prototype that combines several design
   changes lets the team switch each one on or off on its own, with versions
-  where useful. Off is how Wikipedia works today.
+  where useful. Each change says what Wikipedia does today (usually "off",
+  but not always), and a "Like Wikipedia today" button sets every switch to
+  that. Check "today" in the real code, not from memory (see below).
 - **Design panel:** these switches, the versions and the copy fields go in a
   "Design changes" panel built in the prototype's folder. On wide windows it
   docks on the right and the page uses the rest of the window; on phones it
-  starts as a button. Example: `src/prototypes/citoid-pdf-flow/DesignPanel.vue`
-  and `state.ts` (it can move to shared WMDE tooling once a second prototype
-  needs it). Other team settings can stay in ProtoWiki's settings menu.
+  starts as a button. The changes are a numbered list; each row opens and
+  closes on its own, whether the change is on or off. Example:
+  `src/prototypes/citoid-pdf-flow/DesignPanel.vue` and `state.ts` (it can move
+  to shared WMDE tooling once a second prototype needs it). Other team
+  settings can stay in ProtoWiki's settings menu.
 - **Sharing a version:** settings are saved per person. To share a set-up,
   put it in the link (the panel's "Copy link" writes every switch, version and
   custom copy into query parameters), or add a team version to the
@@ -119,6 +140,7 @@ Newest first.
 
 | Date | Decision |
 | --- | --- |
+| 2026-11-30 | The reference form's proposals are separate switches: options panel side, hiding unused options, marking required fields ("(required)", or the Codex "(optional)"), descriptions below fields, hiding the template description, collapsing descriptions after 0–4 lines, the search field. |
 | 2026-11-30 | Each design change in a prototype gets its own on/off switch and versions in a "Design changes" panel; the panel's link carries the whole set-up. |
 | 2026-11-30 | User tests switch variants by sending one link per variant; no live control of the participant's page. |
 | 2026-11-30 | Team controls live in the settings menu; shared versions travel in links or a variants file. (Design changes later moved to their own panel, see above.) |

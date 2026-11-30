@@ -2,34 +2,54 @@
 /**
  * The proposed reference form (replaces the editor's default citation form
  * through `referenceForm`):
- * - fields from the template's TemplateData, in its order, with descriptions
- *   as help text;
+ * - fields from the template's TemplateData, in its order;
  * - an options panel, with grey rows on hover and a blue row for the field
- *   you're in. Design change "panelRight" puts it on the right (off: left);
- *   "smartOptions" shows the options in use with "Show more options" and a
- *   search scoped to unused options (off: one list of all options, with a
- *   search);
- * - design change "formNotice": for PDFs Citoid could only read the link of,
- *   a notice at the top whose [words] jump to fields.
+ *   you're in.
+ * Each design change (see CHANGES in state.ts) is switchable; off is today's
+ * template dialog unless its `today` says otherwise:
+ * - "panelRight": the options panel on the right (today: left);
+ * - "hideUnused": "Current options" with "Show more options", or today's list
+ *   with unused options hidden at first (today: all listed, "Hide unused");
+ * - "searchAll": the search at the top of the options panel (today: shown);
+ * - "markRequired": "(required)" or "(optional)" after labels (today: "Field
+ *   is required." in the description);
+ * - "descBelow": descriptions under the input (today: above it);
+ * - "hideTemplateDesc": the template description behind an info button, a
+ *   "Show description" button or an accordion (today: shown);
+ * - "collapseDesc": long descriptions collapse after N lines (today: longer
+ *   than 3 lines show 1), see FieldDoc.vue;
+ * - "formNotice": for PDFs Citoid could only read the link of, a notice at
+ *   the top whose [words] jump to fields.
  * "Insert" for a new citation, "Apply changes" when editing one. Closing it
  * keeps the changes (they're shown in the Citoid popup it came from).
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import {
+  CdxAccordion,
   CdxButton,
   CdxCheckbox,
   CdxDialog,
   CdxField,
   CdxIcon,
   CdxMessage,
+  CdxPopover,
   CdxSearchInput,
   CdxTextInput,
 } from '@wikimedia/codex'
-import { cdxIconAdd, cdxIconClose, cdxIconPuzzle, cdxIconSubtract } from '@wikimedia/codex-icons'
+import {
+  cdxIconAdd,
+  cdxIconClose,
+  cdxIconCollapse,
+  cdxIconExpand,
+  cdxIconInfo,
+  cdxIconPuzzle,
+  cdxIconSubtract,
+} from '@wikimedia/codex-icons'
 
 import type { CitationValue } from '@/components/visual-editor/engine/extensions'
 
-import { activeNotice, design, noticeParts, pdfUrls } from './state'
+import FieldDoc from './FieldDoc.vue'
+import { activeNotice, design, noticeParts, pdfUrls, versionOf } from './state'
 import { templateInfo, type TemplateField } from './templateData'
 
 const props = defineProps<{
@@ -69,17 +89,66 @@ const url = computed(() => values.value.url ?? '')
 const formNotice = computed(() => activeNotice('formNotice'))
 const showNotice = computed(() => pdfUrls.has(url.value) && !!formNotice.value?.text.trim())
 const parts = computed(() => noticeParts(formNotice.value?.text ?? ''))
-const smart = computed(() => design.smartOptions.on)
 
-/** "All options" list (smartOptions off): every option in template order, filtered by the search. */
-const allQuery = ref('')
-const allOptions = computed(() => {
-  const q = allQuery.value.trim().toLowerCase()
-  if (!q) return fields.value
-  return fields.value.filter((f) =>
-    [f.label, f.key, ...f.aliases].some((s) => s.toLowerCase().includes(q)),
-  )
+/** "hideUnused": 'smart' (Current options), 'collapsed' (today's list, hidden at first) or 'off' (today). */
+const unusedMode = computed(() => versionOf('hideUnused') ?? 'off')
+const smart = computed(() => unusedMode.value === 'smart')
+const searchAll = computed(() => design.searchAll.on)
+const q = computed(() => query.value.trim().toLowerCase())
+/** Searching from the search at the top of the panel. */
+const searchingAll = computed(() => searchAll.value && !!q.value)
+const mark = computed(() => versionOf('markRequired'))
+const below = computed(() => design.descBelow.on)
+const templateDesc = computed(() => versionOf('hideTemplateDesc'))
+const templateDescOpen = ref(false)
+const infoButton = ref<InstanceType<typeof CdxButton> | null>(null)
+const infoOpen = ref(false)
+
+/** Today's options list: "Hide unused" hides the options not in use; "Show all" shows them again. */
+const hidingUnused = ref(false)
+
+function matches(f: TemplateField, text: string, withDescription = false) {
+  const names = [f.label, f.key, ...f.aliases]
+  if (withDescription) names.push(f.description)
+  return names.some((s) => s.toLowerCase().includes(text))
+}
+
+/** Today's list (VE searches names, aliases, labels and descriptions). */
+const listOptions = computed(() => {
+  if (searchingAll.value) return fields.value.filter((f) => matches(f, q.value, true))
+  if (hidingUnused.value) return fields.value.filter((f) => placed.value.has(f.key))
+  return fields.value
 })
+const hasUnused = computed(() => fields.value.some((f) => !inUse.value.has(f.key)))
+
+function toggleHiding() {
+  hidingUnused.value = !hidingUnused.value
+  regroup()
+}
+
+/** A field's description, as today's dialog shows it: plus "Field is required." unless labels mark it. */
+function docFor(f: TemplateField): string[] {
+  const out: string[] = []
+  if (f.description) out.push(f.description)
+  if (f.required && !mark.value) out.push('Field is required.')
+  return out
+}
+
+/** "(required)" or "(optional)" after the label, shown with Codex's optional flag. */
+function flagFor(f: TemplateField): string | undefined {
+  if (mark.value === 'required' && f.required) return '(required)'
+  if (mark.value === 'optional' && !f.required) return '(optional)'
+  return undefined
+}
+
+function resetPanel() {
+  query.value = ''
+  moreOpen.value = false
+  hidingUnused.value = unusedMode.value === 'collapsed'
+  regroup()
+}
+watch(unusedMode, resetPanel)
+watch(searchAll, () => (query.value = ''))
 
 watch(
   () => props.open,
@@ -91,6 +160,9 @@ watch(
     moreOpen.value = false
     query.value = ''
     selected.value = null
+    templateDescOpen.value = false
+    infoOpen.value = false
+    hidingUnused.value = unusedMode.value === 'collapsed'
     const info = await templateInfo(props.host, c.template)
     description.value = info.description
     fields.value = info.fields
@@ -126,25 +198,23 @@ watch(
 
 /** Fields shown in the form: in use, in the template's order. */
 const formFields = computed(() => fields.value.filter((f) => inUse.value.has(f.key)))
-/** "Current options": placed fields. */
-const current = computed(() => fields.value.filter((f) => placed.value.has(f.key)))
+/** "Current options": placed fields (while searching from the top, the ones that match). */
+const current = computed(() =>
+  fields.value.filter(
+    (f) => placed.value.has(f.key) && (!searchingAll.value || matches(f, q.value)),
+  ),
+)
 
-const unused = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  return fields.value.filter((f) => {
-    if (placed.value.has(f.key)) return false
-    if (!q) return true
-    return [f.label, f.key, ...f.aliases].some((s) => s.toLowerCase().includes(q))
-  })
-})
+const unused = computed(() =>
+  fields.value.filter((f) => !placed.value.has(f.key) && (!q.value || matches(f, q.value))),
+)
+/** Searching from the top opens the unused options too. */
+const showMore = computed(() => moreOpen.value || searchingAll.value)
 
-/** A search term that matches an option already in use: say where it is. */
+/** The search under "Show more options" matches an option already in use: say where it is. */
 const alreadyInUse = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  if (!q) return []
-  return current.value.filter((f) =>
-    [f.label, f.key, ...f.aliases].some((s) => s.toLowerCase().includes(q)),
-  )
+  if (!q.value || searchAll.value) return []
+  return fields.value.filter((f) => placed.value.has(f.key) && matches(f, q.value))
 })
 
 function regroup() {
@@ -270,96 +340,122 @@ const openModel = computed({
         </CdxMessage>
 
         <div class="ref-form__template">
-          <div class="ref-form__template-name">
-            <CdxIcon :icon="cdxIconPuzzle" size="small" />
-            <span>{{ template }}</span>
-          </div>
-          <p v-if="description" class="ref-form__template-description">{{ description }}</p>
+          <!-- "hideTemplateDesc" accordion: the template name opens the description. -->
+          <CdxAccordion
+            v-if="templateDesc === 'accordion' && description"
+            class="ref-form__template-accordion"
+            separation="minimal"
+          >
+            <template #title>
+              <span class="ref-form__template-name">
+                <CdxIcon :icon="cdxIconPuzzle" size="small" />
+                <span>{{ template }}</span>
+              </span>
+            </template>
+            <p class="ref-form__template-description">{{ description }}</p>
+          </CdxAccordion>
+
+          <template v-else>
+            <div class="ref-form__template-name">
+              <CdxIcon :icon="cdxIconPuzzle" size="small" />
+              <span>{{ template }}</span>
+              <!-- "hideTemplateDesc" info button: the description in a popover. -->
+              <CdxButton
+                v-if="templateDesc === 'info' && description"
+                ref="infoButton"
+                weight="quiet"
+                size="small"
+                class="ref-form__template-info"
+                aria-label="About this template"
+                :aria-expanded="infoOpen"
+                @click="infoOpen = !infoOpen"
+              >
+                <CdxIcon :icon="cdxIconInfo" />
+              </CdxButton>
+            </div>
+            <p v-if="description && !templateDesc" class="ref-form__template-description">
+              {{ description }}
+            </p>
+            <!-- "hideTemplateDesc" toggle: "Show description" opens it in place. -->
+            <template v-if="description && templateDesc === 'toggle'">
+              <CdxButton
+                weight="quiet"
+                action="progressive"
+                size="small"
+                class="ref-form__template-toggle"
+                :aria-expanded="templateDescOpen"
+                @click="templateDescOpen = !templateDescOpen"
+              >
+                <CdxIcon :icon="templateDescOpen ? cdxIconCollapse : cdxIconExpand" />
+                {{ templateDescOpen ? 'Hide description' : 'Show description' }}
+              </CdxButton>
+              <p v-if="templateDescOpen" class="ref-form__template-description">
+                {{ description }}
+              </p>
+            </template>
+          </template>
+
+          <CdxPopover
+            v-if="templateDesc === 'info' && description"
+            v-model:open="infoOpen"
+            :anchor="infoButton"
+            placement="bottom-start"
+            :title="template"
+            use-close-button
+            class="ref-form__template-popover"
+          >
+            {{ description }}
+          </CdxPopover>
         </div>
 
         <p v-if="loading" class="ref-form__loading">Loading the template's fields…</p>
 
-        <CdxField v-for="f in formFields" :key="f.key" :data-field="f.key" class="ref-form__field">
+        <CdxField
+          v-for="f in formFields"
+          :key="f.key"
+          :data-field="f.key"
+          class="ref-form__field"
+          :optional="!!flagFor(f)"
+          :optional-flag="flagFor(f)"
+        >
           <template #label>{{ f.label }}</template>
+          <template v-if="!below && docFor(f).length" #description>
+            <FieldDoc :paragraphs="docFor(f)" />
+          </template>
           <CdxTextInput v-model="values[f.key]" @focus="onFormFocus(f.key)" />
-          <template v-if="f.description" #help-text>{{ f.description }}</template>
+          <template v-if="below && docFor(f).length" #help-text>
+            <FieldDoc :paragraphs="docFor(f)" />
+          </template>
         </CdxField>
       </div>
 
-      <div v-if="!smart" ref="panelScroll" class="ref-form__panel" aria-label="Template options">
+      <div ref="panelScroll" class="ref-form__panel" aria-label="Template options">
+        <!-- "searchAll": the search at the top of the panel. -->
         <CdxSearchInput
-          v-model="allQuery"
-          placeholder="Search options"
-          aria-label="Search options"
+          v-if="searchAll"
+          v-model="query"
+          :placeholder="smart ? 'Search all options' : 'Find field'"
+          :aria-label="smart ? 'Search all options' : 'Find field'"
         />
-        <p v-if="allQuery.trim() && !allOptions.length" class="ref-form__hint" aria-live="polite">
-          No options match
-        </p>
-        <ul class="ref-form__options">
-          <li
-            v-for="f in allOptions"
-            :key="f.key"
-            :data-option="f.key"
-            class="ref-form__option"
-            :class="{ 'ref-form__option--selected': selected === f.key }"
+
+        <!-- Today's list ("hideUnused" off), or with unused options hidden at first ('collapsed'). -->
+        <template v-if="!smart">
+          <CdxButton
+            v-if="!searchingAll"
+            weight="quiet"
+            action="progressive"
+            class="ref-form__more"
+            :disabled="!hasUnused && !hidingUnused"
+            @click="toggleHiding"
           >
-            <CdxCheckbox
-              :model-value="inUse.has(f.key)"
-              :disabled="f.required"
-              @update:model-value="(v: boolean) => setInUse(f.key, v, 'unused')"
-            >
-              {{ f.label }}
-            </CdxCheckbox>
-          </li>
-        </ul>
-      </div>
-
-      <div v-else ref="panelScroll" class="ref-form__panel" aria-label="Template options">
-        <h3 class="ref-form__panel-title">Current options</h3>
-        <ul class="ref-form__options">
-          <li
-            v-for="f in current"
-            :key="f.key"
-            :data-option="f.key"
-            class="ref-form__option"
-            :class="{ 'ref-form__option--selected': selected === f.key }"
-          >
-            <CdxCheckbox
-              :model-value="inUse.has(f.key)"
-              :disabled="f.required"
-              @update:model-value="(v: boolean) => setInUse(f.key, v, 'current')"
-            >
-              {{ f.label }}
-            </CdxCheckbox>
-          </li>
-        </ul>
-
-        <CdxButton
-          weight="quiet"
-          action="progressive"
-          class="ref-form__more"
-          :aria-expanded="moreOpen"
-          @click="toggleMore"
-        >
-          <CdxIcon :icon="moreOpen ? cdxIconSubtract : cdxIconAdd" />
-          {{ moreOpen ? 'Hide unused options' : 'Show more options' }}
-        </CdxButton>
-
-        <div v-if="moreOpen" class="ref-form__more-body">
-          <CdxSearchInput
-            v-model="query"
-            placeholder="Search options"
-            aria-label="Search unused options"
-          />
-          <p v-if="alreadyInUse.length" class="ref-form__hint" aria-live="polite">
-            Already in Current options: {{ alreadyInUse.map((f) => f.label).join(', ') }}
-          </p>
-          <p v-else-if="query.trim() && !unused.length" class="ref-form__hint" aria-live="polite">
+            {{ hidingUnused ? 'Show all' : 'Hide unused' }}
+          </CdxButton>
+          <p v-if="searchingAll && !listOptions.length" class="ref-form__hint" aria-live="polite">
             No options match
           </p>
-          <ul class="ref-form__options" aria-label="Unused options">
+          <ul class="ref-form__options">
             <li
-              v-for="f in unused"
+              v-for="f in listOptions"
               :key="f.key"
               :data-option="f.key"
               class="ref-form__option"
@@ -367,13 +463,88 @@ const openModel = computed({
             >
               <CdxCheckbox
                 :model-value="inUse.has(f.key)"
+                :disabled="f.required"
                 @update:model-value="(v: boolean) => setInUse(f.key, v, 'unused')"
               >
                 {{ f.label }}
               </CdxCheckbox>
             </li>
           </ul>
-        </div>
+        </template>
+
+        <!-- "hideUnused" 'smart': Current options, then "Show more options". -->
+        <template v-else>
+          <h3 class="ref-form__panel-title">Current options</h3>
+          <p
+            v-if="searchingAll && !current.length && !unused.length"
+            class="ref-form__hint"
+            aria-live="polite"
+          >
+            No options match
+          </p>
+          <ul class="ref-form__options">
+            <li
+              v-for="f in current"
+              :key="f.key"
+              :data-option="f.key"
+              class="ref-form__option"
+              :class="{ 'ref-form__option--selected': selected === f.key }"
+            >
+              <CdxCheckbox
+                :model-value="inUse.has(f.key)"
+                :disabled="f.required"
+                @update:model-value="(v: boolean) => setInUse(f.key, v, 'current')"
+              >
+                {{ f.label }}
+              </CdxCheckbox>
+            </li>
+          </ul>
+
+          <CdxButton
+            v-if="!searchingAll"
+            weight="quiet"
+            action="progressive"
+            class="ref-form__more"
+            :aria-expanded="moreOpen"
+            @click="toggleMore"
+          >
+            <CdxIcon :icon="moreOpen ? cdxIconSubtract : cdxIconAdd" />
+            {{ moreOpen ? 'Hide unused options' : 'Show more options' }}
+          </CdxButton>
+
+          <div v-if="showMore" class="ref-form__more-body">
+            <template v-if="!searchAll">
+              <CdxSearchInput
+                v-model="query"
+                placeholder="Search options"
+                aria-label="Search unused options"
+              />
+              <p v-if="alreadyInUse.length" class="ref-form__hint" aria-live="polite">
+                Already in Current options: {{ alreadyInUse.map((f) => f.label).join(', ') }}
+              </p>
+              <p v-else-if="q && !unused.length" class="ref-form__hint" aria-live="polite">
+                No options match
+              </p>
+            </template>
+            <h3 v-else-if="unused.length" class="ref-form__panel-title">Unused options</h3>
+            <ul class="ref-form__options" aria-label="Unused options">
+              <li
+                v-for="f in unused"
+                :key="f.key"
+                :data-option="f.key"
+                class="ref-form__option"
+                :class="{ 'ref-form__option--selected': selected === f.key }"
+              >
+                <CdxCheckbox
+                  :model-value="inUse.has(f.key)"
+                  @update:model-value="(v: boolean) => setInUse(f.key, v, 'unused')"
+                >
+                  {{ f.label }}
+                </CdxCheckbox>
+              </li>
+            </ul>
+          </div>
+        </template>
       </div>
     </div>
   </CdxDialog>
@@ -464,6 +635,27 @@ const openModel = computed({
   align-items: center;
   gap: var(--spacing-50, 8px);
   font-weight: var(--font-weight-bold, 700);
+}
+
+.ref-form__template-info {
+  margin-inline-start: -4px;
+}
+
+.ref-form__template-toggle {
+  margin: var(--spacing-25, 4px) 0 0 -6px;
+}
+
+.ref-form__template-accordion {
+  margin-inline: -12px;
+}
+
+.ref-form__template-accordion :deep(.cdx-accordion__header__title) {
+  font-weight: var(--font-weight-bold, 700);
+}
+
+/* Descriptions are blocks (they can collapse), also above the input. */
+.ref-form__field :deep(.cdx-label__description) {
+  display: block;
 }
 
 .ref-form__template-description,

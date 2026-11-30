@@ -1,8 +1,10 @@
 <script setup lang="ts">
 /**
- * The team's control panel for this prototype (not part of the design):
- * switch each design change on or off, pick a version, edit the notices'
- * copy (saved in this browser), and copy a link with the whole set-up.
+ * The team's control panel for this prototype (not part of the design): a
+ * list of the design changes, each with a switch; open a change (whether it's
+ * on or off) to see what Wikipedia does today, pick a version, set the number
+ * of lines or edit a notice's copy (saved in this browser). Also: where people
+ * start, and a link with the whole set-up.
  * Collapses to a button at the bottom right. Not shown on test links.
  * On wide windows the open panel docks on the right and the page (dialogs
  * included) uses the rest of the window, as if the window were narrower, so
@@ -23,7 +25,13 @@ import {
   CdxTextInput,
   CdxToggleSwitch,
 } from '@wikimedia/codex'
-import { cdxIconClose, cdxIconCopy, cdxIconLabFlask, cdxIconTrash } from '@wikimedia/codex-icons'
+import {
+  cdxIconClose,
+  cdxIconCopy,
+  cdxIconExpand,
+  cdxIconLabFlask,
+  cdxIconTrash,
+} from '@wikimedia/codex-icons'
 
 import {
   CHANGES,
@@ -33,8 +41,11 @@ import {
   design,
   prototypeLink,
   setAll,
+  setToday,
   settings,
   versionsOf,
+  type ChangeId,
+  type ChangeInfo,
   type NoticeId,
   type NoticeVersion,
 } from './state'
@@ -92,8 +103,40 @@ watch(rootEl, (el, _old, onCleanup) => {
   onCleanup(() => observer.disconnect())
 })
 
-const NOTICES: NoticeId[] = ['popupNotice', 'formNotice']
-const isNotice = (id: string): id is NoticeId => (NOTICES as string[]).includes(id)
+/** Which changes are open in the list (saved in this browser); closed at first. */
+const EXPANDED_KEY = 'protowiki:citoid-pdf-flow:panel-expanded'
+function readExpanded(): Record<string, boolean> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(EXPANDED_KEY) ?? '{}')
+    return saved && typeof saved === 'object' ? saved : {}
+  } catch {
+    return {}
+  }
+}
+const expanded = ref<Record<string, boolean>>(readExpanded())
+function toggleExpanded(id: ChangeId) {
+  expanded.value = { ...expanded.value, [id]: !expanded.value[id] }
+  try {
+    localStorage.setItem(EXPANDED_KEY, JSON.stringify(expanded.value))
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Under the name in the list: the version in use, when there's a choice. */
+function summary(c: ChangeInfo): string {
+  if (!design[c.id].on) return ''
+  if (c.kind === 'notice') return selected(c.id as NoticeId)?.name ?? ''
+  if (c.versions.length < 2) return ''
+  return c.versions.find((v) => v.id === design[c.id].version)?.name ?? ''
+}
+
+/** "Collapse descriptions": a number from 0 to 4. */
+function setLines(c: ChangeInfo, value: string) {
+  const n = parseInt(value, 10)
+  if (Number.isNaN(n)) return
+  design[c.id].version = String(Math.min(4, Math.max(0, n)))
+}
 
 function versionItems(id: NoticeId) {
   const team = versionsOf(id).filter((v) => !v.local)
@@ -143,6 +186,7 @@ watch(
 )
 
 const onCount = computed(() => CHANGES.filter((c) => design[c.id].on).length)
+const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayOn))
 </script>
 
 <template>
@@ -174,93 +218,164 @@ const onCount = computed(() => CHANGES.filter((c) => design[c.id].on).length)
           </CdxButton>
         </div>
         <p class="design-panel__intro">
-          Switch changes on or off to see them on the page. Off is how Wikipedia works today.
+          Switch a change on or off to see it on the page. Open a change for its versions and what
+          Wikipedia does today.
         </p>
 
-        <section v-for="c in CHANGES" :key="c.id" class="design-panel__change">
-          <CdxToggleSwitch v-model="design[c.id].on" align-switch>{{ c.name }}</CdxToggleSwitch>
-          <p v-if="!design[c.id].on" class="design-panel__off">Off: {{ c.off }}</p>
+        <ol class="design-panel__list">
+          <li v-for="(c, i) in CHANGES" :key="c.id" class="design-panel__change">
+            <div class="design-panel__row">
+              <button
+                type="button"
+                class="design-panel__expand"
+                :aria-expanded="!!expanded[c.id]"
+                :aria-controls="`design-change-${c.id}`"
+                @click="toggleExpanded(c.id)"
+              >
+                <CdxIcon
+                  :icon="cdxIconExpand"
+                  size="small"
+                  class="design-panel__chevron"
+                  :class="{ 'design-panel__chevron--open': expanded[c.id] }"
+                />
+                <span class="design-panel__name">
+                  <span class="design-panel__number">{{ i + 1 }}.</span>
+                  <span>
+                    {{ c.name }}
+                    <span v-if="summary(c)" class="design-panel__summary">{{ summary(c) }}</span>
+                  </span>
+                </span>
+              </button>
+              <CdxToggleSwitch v-model="design[c.id].on" :aria-label="c.name" />
+            </div>
 
-          <template v-else-if="isNotice(c.id)">
-            <CdxField>
-              <template #label>Version</template>
-              <CdxSelect v-model:selected="design[c.id].version" :menu-items="versionItems(c.id)" />
-            </CdxField>
-            <template v-if="selected(c.id)">
-              <CdxField v-if="selected(c.id)!.local">
-                <template #label>Name</template>
+            <div v-if="expanded[c.id]" :id="`design-change-${c.id}`" class="design-panel__body">
+              <p class="design-panel__today"><strong>Today:</strong> {{ c.today }}</p>
+              <p v-if="!design[c.id].on" class="design-panel__note">
+                Off. Switch it on to see your choices below on the page.
+              </p>
+
+              <!-- Collapse descriptions: the number of lines. -->
+              <CdxField v-if="c.kind === 'lines'">
+                <template #label>Collapse after (lines)</template>
                 <CdxTextInput
-                  :model-value="selected(c.id)!.name"
-                  @update:model-value="(v: string) => edit(c.id as NoticeId, 'name', v)"
+                  :model-value="design[c.id].version"
+                  input-type="number"
+                  min="0"
+                  max="4"
+                  class="design-panel__lines"
+                  @update:model-value="(v: string) => setLines(c, v)"
                 />
-              </CdxField>
-              <CdxField>
-                <template #label>Text</template>
-                <CdxTextArea
-                  :model-value="selected(c.id)!.text"
-                  autosize
-                  @update:model-value="(v: string) => edit(c.id as NoticeId, 'text', v)"
-                />
-                <template v-if="c.id === 'formNotice'" #help-text>
-                  Words in [square brackets] link to a field: title, website name, author, date, URL
-                  or publisher.
+                <template #help-text>
+                  0 to 4. Longer descriptions show this many lines, with "More"; with 0, only a
+                  "Show description" button.
                 </template>
               </CdxField>
-              <CdxField v-if="c.id === 'popupNotice'">
-                <template #label>Button</template>
-                <CdxTextInput
-                  :model-value="selected(c.id)!.button ?? ''"
-                  @update:model-value="(v: string) => edit(c.id as NoticeId, 'button', v)"
-                />
-                <template #help-text
-                  >Opens the reference form. Leave it empty to hide the button.</template
+
+              <!-- Notices: versions and their copy. -->
+              <template v-else-if="c.kind === 'notice'">
+                <CdxField>
+                  <template #label>Version</template>
+                  <CdxSelect
+                    v-model:selected="design[c.id].version"
+                    :menu-items="versionItems(c.id as NoticeId)"
+                  />
+                </CdxField>
+                <template v-if="selected(c.id as NoticeId)">
+                  <CdxField v-if="selected(c.id as NoticeId)!.local">
+                    <template #label>Name</template>
+                    <CdxTextInput
+                      :model-value="selected(c.id as NoticeId)!.name"
+                      @update:model-value="(v: string) => edit(c.id as NoticeId, 'name', v)"
+                    />
+                  </CdxField>
+                  <CdxField>
+                    <template #label>Text</template>
+                    <CdxTextArea
+                      :model-value="selected(c.id as NoticeId)!.text"
+                      autosize
+                      @update:model-value="(v: string) => edit(c.id as NoticeId, 'text', v)"
+                    />
+                    <template v-if="c.id === 'formNotice'" #help-text>
+                      Words in [square brackets] link to a field: title, website name, author, date,
+                      URL or publisher.
+                    </template>
+                  </CdxField>
+                  <CdxField v-if="c.id === 'popupNotice'">
+                    <template #label>Button</template>
+                    <CdxTextInput
+                      :model-value="selected(c.id as NoticeId)!.button ?? ''"
+                      @update:model-value="(v: string) => edit(c.id as NoticeId, 'button', v)"
+                    />
+                    <template #help-text
+                      >Opens the reference form. Leave it empty to hide the button.</template
+                    >
+                  </CdxField>
+                  <CdxField>
+                    <template #label>Message type</template>
+                    <CdxSelect
+                      :selected="selected(c.id as NoticeId)!.type"
+                      :menu-items="MESSAGE_TYPES"
+                      @update:selected="(v: string) => edit(c.id as NoticeId, 'type', v)"
+                    />
+                  </CdxField>
+                  <p class="design-panel__note">
+                    <template v-if="selected(c.id as NoticeId)!.local"
+                      >Your version: changes are saved in this browser.</template
+                    >
+                    <template v-else>Team version: editing it makes your own copy.</template>
+                  </p>
+                  <div v-if="selected(c.id as NoticeId)!.local" class="design-panel__buttons">
+                    <CdxButton
+                      weight="quiet"
+                      action="destructive"
+                      @click="deleteVersion(c.id as NoticeId, selected(c.id as NoticeId)!.id)"
+                    >
+                      <CdxIcon :icon="cdxIconTrash" />
+                      Delete this version
+                    </CdxButton>
+                  </div>
+                </template>
+                <CdxField v-if="c.id === 'popupNotice'">
+                  <CdxToggleSwitch v-model="settings.noticeForExperienced"
+                    >Show to experienced editors</CdxToggleSwitch
+                  >
+                  <template #help-text
+                    >To see what they get, choose "Experienced editor" in the user menu.</template
+                  >
+                </CdxField>
+              </template>
+
+              <!-- Several versions: pick one. -->
+              <CdxField v-else-if="c.versions.length > 1" is-fieldset>
+                <template #label>Version</template>
+                <CdxRadio
+                  v-for="v in c.versions"
+                  :key="v.id"
+                  v-model="design[c.id].version"
+                  :name="`design-version-${c.id}`"
+                  :input-value="v.id"
                 >
+                  {{ v.name }}
+                  <template v-if="v.description" #description>{{ v.description }}</template>
+                </CdxRadio>
               </CdxField>
-              <CdxField>
-                <template #label>Message type</template>
-                <CdxSelect
-                  :selected="selected(c.id)!.type"
-                  :menu-items="MESSAGE_TYPES"
-                  @update:selected="(v: string) => edit(c.id as NoticeId, 'type', v)"
-                />
-              </CdxField>
-              <p class="design-panel__note">
-                <template v-if="selected(c.id)!.local"
-                  >Your version: changes are saved in this browser.</template
-                >
-                <template v-else>Team version: editing it makes your own copy.</template>
+
+              <!-- One version: what "on" looks like. -->
+              <p v-else-if="c.versions.length === 1" class="design-panel__on">
+                <strong>On:</strong> {{ c.versions[0].description ?? c.versions[0].name }}
               </p>
-              <div v-if="selected(c.id)!.local" class="design-panel__row">
-                <CdxButton
-                  weight="quiet"
-                  action="destructive"
-                  @click="deleteVersion(c.id as NoticeId, selected(c.id as NoticeId)!.id)"
-                >
-                  <CdxIcon :icon="cdxIconTrash" />
-                  Delete this version
-                </CdxButton>
-              </div>
-            </template>
-            <CdxField v-if="c.id === 'popupNotice'">
-              <CdxToggleSwitch v-model="settings.noticeForExperienced"
-                >Show to experienced editors</CdxToggleSwitch
-              >
-              <template #help-text
-                >To see what they get, choose "Experienced editor" in the user menu.</template
-              >
-            </CdxField>
-          </template>
+            </div>
+          </li>
+        </ol>
 
-          <CdxField v-else-if="c.versions && c.versions.length > 1">
-            <template #label>Version</template>
-            <CdxSelect
-              v-model:selected="design[c.id].version"
-              :menu-items="c.versions.map((v) => ({ value: v.id, label: v.name }))"
-            />
-          </CdxField>
-        </section>
+        <div class="design-panel__buttons">
+          <CdxButton :disabled="asToday" @click="setToday">Like Wikipedia today</CdxButton>
+          <CdxButton @click="setAll(true)">All on</CdxButton>
+          <CdxButton @click="setAll(false)">All off</CdxButton>
+        </div>
 
-        <section class="design-panel__change">
+        <section class="design-panel__section">
           <CdxField is-fieldset>
             <template #label>Where people start</template>
             <CdxRadio v-model="settings.entry" name="citoid-pdf-entry" input-value="cite"
@@ -272,12 +387,7 @@ const onCount = computed(() => CHANGES.filter((c) => design[c.id].on).length)
           </CdxField>
         </section>
 
-        <div class="design-panel__row">
-          <CdxButton @click="setAll(false)">All off (today)</CdxButton>
-          <CdxButton @click="setAll(true)">All on</CdxButton>
-        </div>
-
-        <section class="design-panel__share">
+        <section class="design-panel__section">
           <h3 class="design-panel__subtitle">Share this set-up</h3>
           <CdxCheckbox v-model="forTest">For test participants (no panel or settings)</CdxCheckbox>
           <div>
@@ -376,41 +486,120 @@ html.design-panel-docked .cdx-dialog-backdrop {
 }
 
 .design-panel__intro,
-.design-panel__off,
 .design-panel__note {
   margin: 0;
   color: var(--color-subtle, #54595d);
 }
 
-.design-panel__change {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-75, 12px);
-  padding-top: var(--spacing-100, 16px);
+/* The list of changes: one row each, with a line between rows. */
+.design-panel__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   border-top: 1px solid var(--border-color-muted, #dadde3);
 }
 
-.design-panel__change :deep(.cdx-field) {
+.design-panel__change {
   margin: 0;
-}
-
-.design-panel__change :deep(.cdx-text-input),
-.design-panel__change :deep(.cdx-text-area),
-.design-panel__change :deep(.cdx-select-vue) {
-  min-width: 0;
+  border-bottom: 1px solid var(--border-color-muted, #dadde3);
 }
 
 .design-panel__row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-50, 8px);
+}
+
+.design-panel__expand {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-50, 8px);
+  margin: 0;
+  padding: var(--spacing-75, 12px) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.design-panel__expand:focus-visible {
+  outline: 2px solid var(--border-color-progressive--focus, #36c);
+  outline-offset: -2px;
+}
+
+.design-panel__chevron {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--color-subtle, #54595d);
+  transition: transform 100ms;
+}
+
+.design-panel__chevron--open {
+  transform: rotate(180deg);
+}
+
+.design-panel__name {
+  display: flex;
+  gap: var(--spacing-25, 4px);
+  font-weight: var(--font-weight-bold, 700);
+}
+
+.design-panel__number {
+  min-width: 1.4em;
+  color: var(--color-subtle, #54595d);
+}
+
+.design-panel__summary {
+  display: block;
+  font-weight: var(--font-weight-normal, 400);
+  color: var(--color-subtle, #54595d);
+}
+
+.design-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-75, 12px);
+  padding: 0 0 var(--spacing-100, 16px) calc(16px + var(--spacing-50, 8px));
+}
+
+.design-panel__today,
+.design-panel__on {
+  margin: 0;
+}
+
+.design-panel__body :deep(.cdx-field) {
+  margin: 0;
+}
+
+.design-panel__body :deep(.cdx-text-input),
+.design-panel__body :deep(.cdx-text-area),
+.design-panel__body :deep(.cdx-select-vue) {
+  min-width: 0;
+}
+
+.design-panel__lines {
+  max-width: 96px;
+}
+
+.design-panel__buttons {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-50, 8px);
 }
 
-.design-panel__share {
+.design-panel__section {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-75, 12px);
   padding-top: var(--spacing-100, 16px);
   border-top: 1px solid var(--border-color-muted, #dadde3);
+}
+
+.design-panel__section :deep(.cdx-field) {
+  margin: 0;
 }
 </style>

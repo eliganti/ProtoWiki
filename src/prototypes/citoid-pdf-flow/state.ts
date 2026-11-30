@@ -2,15 +2,17 @@
  * The design changes in this prototype, each switchable on its own and with
  * versions, plus the copy of the notices.
  *
- * Off = as on Wikipedia today. Everything is saved per person (localStorage);
- * a link carries the whole set-up, see `prototypeLink`:
- *   popup=off|<version>   form=off|<version>   (custom copy: `custom` + popup-text,
- *   popup-type, popup-button, popup-name / form-text, form-type, form-name)
- *   panel=right|left   options=smart|all   exp=0   entry=suggestion   test=1
+ * Every change says what Wikipedia does today (`today`) and which switch
+ * position matches it (`todayOn`). Everything is saved per person
+ * (localStorage); a link carries the whole set-up, see `prototypeLink`. Each
+ * change has its own link parameter (`param`): its `offValue` when off, else
+ * the id of the version. The notices also carry custom copy:
+ *   popup=off|<version>|custom (+ popup-text, popup-type, popup-button, popup-name)
+ *   form=off|<version>|custom (+ form-text, form-type, form-name)
+ * Other parameters: exp=0|1, entry=suggestion|cite, test=1.
  *
- * To add a design change: add it to CHANGES and `design` below, give it a
- * section in DesignPanel.vue (it's generic for on/off + versions), and read
- * `design.<id>` where the change is drawn.
+ * To add a design change: add it to CHANGES and `defaults()` below (the panel
+ * lists it), and read `design.<id>` where the change is drawn.
  */
 import { reactive, watch } from 'vue'
 
@@ -33,7 +35,15 @@ export interface NoticeVersion {
 }
 
 export type NoticeId = 'popupNotice' | 'formNotice'
-export type ChangeId = NoticeId | 'panelRight' | 'smartOptions'
+export type ChangeId =
+  | 'panelRight'
+  | 'hideUnused'
+  | 'markRequired'
+  | 'descBelow'
+  | 'hideTemplateDesc'
+  | 'collapseDesc'
+  | 'searchAll'
+  | NoticeId
 
 /** Team versions. Add one here (through a pull request) to share it with everyone. */
 export const TEAM_VERSIONS: Record<NoticeId, NoticeVersion[]> = {
@@ -56,31 +66,173 @@ export const TEAM_VERSIONS: Record<NoticeId, NoticeVersion[]> = {
   ],
 }
 
+export interface VersionInfo {
+  id: string
+  /** Short, for the list. */
+  name: string
+  /** What it looks like, for the panel. */
+  description?: string
+}
+
 export interface ChangeInfo {
   id: ChangeId
   name: string
-  /** What "off" looks like. */
-  off: string
-  /** Versions of a layout change (notices list theirs in TEAM_VERSIONS and `local`). */
-  versions?: { id: string; name: string }[]
+  /** What Wikipedia does today. */
+  today: string
+  /** Which switch position matches today's Wikipedia. */
+  todayOn: boolean
+  /** Link parameter, and its value when the change is off. */
+  param: string
+  offValue: string
+  /** Versions (notices list theirs in TEAM_VERSIONS and `local`). */
+  versions: VersionInfo[]
+  /** How the panel shows the versions. */
+  kind?: 'notice' | 'lines'
 }
 
+export const LINE_CHOICES = ['0', '1', '2', '3', '4']
+
+/** The design changes, in the order the panel lists them. */
 export const CHANGES: ChangeInfo[] = [
-  { id: 'popupNotice', name: 'Notice under a PDF in "Add a citation"', off: 'No notice' },
-  { id: 'formNotice', name: 'Notice at the top of the reference form', off: 'No notice' },
   {
     id: 'panelRight',
     name: 'Options panel on the right',
-    off: 'On the left, as in the template dialog today',
+    today: 'The options panel is on the left.',
+    todayOn: false,
+    param: 'panel',
+    offValue: 'left',
     versions: [{ id: 'right', name: 'Right' }],
   },
   {
-    id: 'smartOptions',
-    name: '"Current options" with "Show more options"',
-    off: 'One list of all options, with a search',
-    versions: [{ id: 'smart', name: 'Current options, then unused options with their own search' }],
+    id: 'hideUnused',
+    name: 'Hide unused options',
+    today:
+      'All options are listed, with "Find field" and a "Hide unused" button (shown with 4 or more options).',
+    todayOn: false,
+    param: 'unused',
+    offValue: 'off',
+    versions: [
+      {
+        id: 'smart',
+        name: 'Current options',
+        description:
+          '"Current options" lists the options in use; "Show more options" opens the unused ones.',
+      },
+      {
+        id: 'collapsed',
+        name: 'Hidden at first',
+        description: 'As today, but the unused options start hidden: the button says "Show all".',
+      },
+    ],
+  },
+  {
+    id: 'markRequired',
+    name: 'Mark required fields clearly',
+    today: 'Required fields say "Field is required." in their description.',
+    todayOn: false,
+    param: 'mark',
+    offValue: 'off',
+    versions: [
+      {
+        id: 'required',
+        name: '(required)',
+        description: '"(required)" after the label of each required field.',
+      },
+      {
+        id: 'optional',
+        name: '(optional)',
+        description:
+          'The Codex guideline: "(optional)" after the label of each optional field; required fields have no mark.',
+      },
+    ],
+  },
+  {
+    id: 'descBelow',
+    name: 'Descriptions below input fields',
+    today: "A field's description is between its label and the input.",
+    todayOn: false,
+    param: 'desc',
+    offValue: 'above',
+    versions: [{ id: 'below', name: 'Below', description: 'Below the input, as Codex help text.' }],
+  },
+  {
+    id: 'hideTemplateDesc',
+    name: 'Hide template description',
+    today: 'The description shows under the template name ("Cite web").',
+    todayOn: false,
+    param: 'tdesc',
+    offValue: 'off',
+    versions: [
+      {
+        id: 'info',
+        name: 'Info button',
+        description: 'An info button next to the template name opens the description in a popover.',
+      },
+      {
+        id: 'toggle',
+        name: 'Show description',
+        description: 'A "Show description" button under the template name opens it in place.',
+      },
+      {
+        id: 'accordion',
+        name: 'Accordion',
+        description: 'The template name is an accordion that opens the description.',
+      },
+    ],
+  },
+  {
+    id: 'collapseDesc',
+    name: 'Collapse descriptions',
+    today: 'Descriptions longer than 3 lines show 1 line, with "More".',
+    todayOn: false,
+    param: 'collapse',
+    offValue: 'off',
+    kind: 'lines',
+    versions: LINE_CHOICES.map((n) => ({
+      id: n,
+      name: n === '1' ? 'After 1 line' : `After ${n} lines`,
+    })),
+  },
+  {
+    id: 'searchAll',
+    name: 'Search all field',
+    today: 'Shown: "Find field" at the top of the options panel.',
+    todayOn: true,
+    param: 'search',
+    offValue: 'off',
+    versions: [
+      {
+        id: 'on',
+        name: 'Shown',
+        description:
+          'A search field at the top of the options panel that searches all options. With "Current options", it replaces the search under "Show more options".',
+      },
+    ],
+  },
+  {
+    id: 'popupNotice',
+    name: 'Notice under a PDF in "Add a citation"',
+    today: 'No notice.',
+    todayOn: false,
+    param: 'popup',
+    offValue: 'off',
+    versions: [],
+    kind: 'notice',
+  },
+  {
+    id: 'formNotice',
+    name: 'Notice at the top of the reference form',
+    today: 'No notice.',
+    todayOn: false,
+    param: 'form',
+    offValue: 'off',
+    versions: [],
+    kind: 'notice',
   },
 ]
+
+const INFO = new Map(CHANGES.map((c) => [c.id, c]))
+export const changeInfo = (id: ChangeId) => INFO.get(id)!
 
 type Entry = 'cite' | 'suggestion'
 interface ChangeState {
@@ -88,7 +240,9 @@ interface ChangeState {
   version: string
 }
 
-const STORE = 'protowiki:citoid-pdf-flow:v2'
+const STORE = 'protowiki:citoid-pdf-flow:v3'
+/** Saved before the list of changes; read once so your notice versions carry over. */
+const OLD_STORE = 'protowiki:citoid-pdf-flow:v2'
 
 function typeOf(v: unknown): MessageType {
   return v === 'warning' || v === 'error' ? v : 'notice'
@@ -97,10 +251,15 @@ function typeOf(v: unknown): MessageType {
 function defaults() {
   return {
     design: {
+      panelRight: { on: true, version: 'right' },
+      hideUnused: { on: true, version: 'smart' },
+      markRequired: { on: true, version: 'required' },
+      descBelow: { on: true, version: 'below' },
+      hideTemplateDesc: { on: true, version: 'info' },
+      collapseDesc: { on: true, version: '2' },
+      searchAll: { on: false, version: 'on' },
       popupNotice: { on: true, version: 'ek' },
       formNotice: { on: true, version: 'ek' },
-      panelRight: { on: true, version: 'right' },
-      smartOptions: { on: true, version: 'smart' },
     } as Record<ChangeId, ChangeState>,
     local: { popupNotice: [], formNotice: [] } as Record<NoticeId, NoticeVersion[]>,
     noticeForExperienced: true,
@@ -111,7 +270,13 @@ function defaults() {
 function load() {
   const d = defaults()
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE) ?? 'null')
+    let saved = JSON.parse(localStorage.getItem(STORE) ?? 'null')
+    if (!saved) {
+      saved = JSON.parse(localStorage.getItem(OLD_STORE) ?? 'null')
+      if (saved?.design?.smartOptions) {
+        saved.design.hideUnused = { on: !!saved.design.smartOptions.on, version: 'smart' }
+      }
+    }
     if (!saved) return d
     for (const id of Object.keys(d.design) as ChangeId[]) {
       const s = saved.design?.[id]
@@ -164,6 +329,19 @@ watch(
   { deep: true },
 )
 
+/** The chosen version of a change when it's on, else null. */
+export function versionOf(id: ChangeId): string | null {
+  return design[id].on ? design[id].version : null
+}
+
+/** Lines after which descriptions collapse; today: longer than 3 lines show 1. */
+export function collapseRule(): { over: number; show: number } {
+  const v = versionOf('collapseDesc')
+  if (v === null) return { over: 3, show: 1 }
+  const n = Math.min(4, Math.max(0, parseInt(v, 10) || 0))
+  return { over: n, show: n }
+}
+
 export function versionsOf(id: NoticeId): NoticeVersion[] {
   return [...TEAM_VERSIONS[id], ...local[id]]
 }
@@ -189,7 +367,7 @@ export function copyVersion(id: NoticeId, from: NoticeVersion, name?: string): N
     local: true,
   }
   local[id].push(v)
-  design[id] = { on: true, version: v.id }
+  design[id] = { on: design[id].on, version: v.id }
   return local[id][local[id].length - 1]
 }
 
@@ -199,16 +377,21 @@ export function deleteVersion(id: NoticeId, versionId: string) {
 }
 
 export function setAll(on: boolean) {
-  for (const id of Object.keys(design) as ChangeId[]) design[id].on = on
+  for (const c of CHANGES) design[c.id].on = on
 }
 
-const PARAM: Record<NoticeId, string> = { popupNotice: 'popup', formNotice: 'form' }
+/** Every switch as Wikipedia works today. */
+export function setToday() {
+  for (const c of CHANGES) design[c.id].on = c.todayOn
+}
+
+const NOTICE_PARAM: Record<NoticeId, string> = { popupNotice: 'popup', formNotice: 'form' }
 
 /** Apply link parameters (once, when the page opens). */
 export function applyQuery(query: Record<string, unknown>) {
   const q = (k: string) => (typeof query[k] === 'string' ? (query[k] as string) : undefined)
   for (const id of ['popupNotice', 'formNotice'] as NoticeId[]) {
-    const p = PARAM[id]
+    const p = NOTICE_PARAM[id]
     const value = q(p)
     if (value === undefined) continue
     if (value === 'off') {
@@ -217,24 +400,29 @@ export function applyQuery(query: Record<string, unknown>) {
       const text = (q(`${p}-text`) ?? '').slice(0, 2000)
       const type = typeOf(q(`${p}-type`))
       const button = id === 'popupNotice' ? (q(`${p}-button`) ?? '').slice(0, 80) : undefined
+      const name = (q(`${p}-name`) ?? 'From a link').slice(0, 60)
       const existing = local[id].find(
         (v) => v.text === text && v.type === type && (v.button ?? '') === (button ?? ''),
       )
       if (existing) design[id] = { on: true, version: existing.id }
-      else
-        copyVersion(
-          id,
-          { id: '', name: (q(`${p}-name`) ?? 'From a link').slice(0, 60), text, type, button },
-          (q(`${p}-name`) ?? 'From a link').slice(0, 60),
-        )
+      else {
+        copyVersion(id, { id: '', name, text, type, button }, name)
+        design[id].on = true
+      }
     } else if (versionsOf(id).some((v) => v.id === value)) {
       design[id] = { on: true, version: value }
     }
   }
-  if (q('panel') === 'left') design.panelRight.on = false
-  if (q('panel') === 'right') design.panelRight.on = true
-  if (q('options') === 'all') design.smartOptions.on = false
-  if (q('options') === 'smart') design.smartOptions.on = true
+  for (const c of CHANGES) {
+    if (c.kind === 'notice') continue
+    const value = q(c.param)
+    if (value === undefined) continue
+    if (value === c.offValue) design[c.id].on = false
+    else if (c.versions.some((v) => v.id === value)) design[c.id] = { on: true, version: value }
+  }
+  // Links made before the list of changes: options=smart|all.
+  if (q('options') === 'all') design.hideUnused.on = false
+  if (q('options') === 'smart') design.hideUnused = { on: true, version: 'smart' }
   if (q('exp') === '0') settings.noticeForExperienced = false
   if (q('exp') === '1') settings.noticeForExperienced = true
   if (q('entry') === 'suggestion' || q('entry') === 'cite') settings.entry = q('entry') as Entry
@@ -244,21 +432,24 @@ export function applyQuery(query: Record<string, unknown>) {
 /** A link to this prototype with the current set-up. */
 export function prototypeLink(options: { test: boolean }): string {
   const params = new URLSearchParams()
-  for (const id of ['popupNotice', 'formNotice'] as NoticeId[]) {
-    const p = PARAM[id]
-    const v = activeNotice(id)
-    if (!v) params.set(p, 'off')
-    else if (!v.local) params.set(p, v.id)
-    else {
-      params.set(p, 'custom')
-      params.set(`${p}-name`, v.name)
-      params.set(`${p}-text`, v.text)
-      if (v.type !== 'notice') params.set(`${p}-type`, v.type)
-      if (id === 'popupNotice') params.set(`${p}-button`, v.button ?? '')
+  for (const c of CHANGES) {
+    if (c.kind === 'notice') {
+      const id = c.id as NoticeId
+      const p = NOTICE_PARAM[id]
+      const v = activeNotice(id)
+      if (!v) params.set(p, 'off')
+      else if (!v.local) params.set(p, v.id)
+      else {
+        params.set(p, 'custom')
+        params.set(`${p}-name`, v.name)
+        params.set(`${p}-text`, v.text)
+        if (v.type !== 'notice') params.set(`${p}-type`, v.type)
+        if (id === 'popupNotice') params.set(`${p}-button`, v.button ?? '')
+      }
+    } else {
+      params.set(c.param, design[c.id].on ? design[c.id].version : c.offValue)
     }
   }
-  params.set('panel', design.panelRight.on ? 'right' : 'left')
-  params.set('options', design.smartOptions.on ? 'smart' : 'all')
   params.set('exp', settings.noticeForExperienced ? '1' : '0')
   if (settings.entry === 'suggestion') params.set('entry', 'suggestion')
   if (options.test) params.set('test', '1')
