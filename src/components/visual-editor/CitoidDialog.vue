@@ -32,6 +32,7 @@ import {
 
 import { fetchTemplateData } from './engine/api'
 import { useVeExtensions, type CitationValue, type CitoidResultInfo } from './engine/extensions'
+import { useContextPopupPosition } from './useContextPopupPosition'
 import {
   CITE_TOOLS,
   CitoidError,
@@ -65,6 +66,8 @@ const props = defineProps<{
   host: string
   pageTitle: string
   anchor: HTMLElement | null
+  /** The editing surface: on desktop the popup stays inside it, as in VE. */
+  container?: HTMLElement | null
   /** "Replace citation" (Convert reference / citation needed). */
   replace?: boolean
   /** Lookup to run on open (Convert reference: the bare URL). */
@@ -83,9 +86,17 @@ const emit = defineEmits<{
 }>()
 
 const extensions = useVeExtensions()
+const bodyRef = ref<HTMLElement | null>(null)
 const lookupInputRef = ref<InstanceType<typeof CdxTextInput> | null>(null)
 
 const isMobile = computed(() => props.skin === 'mobile')
+
+useContextPopupPosition({
+  active: () => props.open && !isMobile.value,
+  inner: bodyRef,
+  anchor: () => props.anchor,
+  container: () => props.container ?? null,
+})
 
 const openModel = computed({
   get: () => props.open,
@@ -369,7 +380,7 @@ const wrapperProps = computed((): Record<string, unknown> =>
       </div>
     </template>
 
-    <div class="citoid__body">
+    <div ref="bodyRef" class="citoid__body">
       <!-- Result panel: tabs hidden -->
       <template v-if="panel === 'result'">
         <div v-for="(r, i) in results" :key="i" class="citoid__result">
@@ -478,6 +489,12 @@ const wrapperProps = computed((): Record<string, unknown> =>
 
 .citoid--desktop .cdx-popover__header {
   padding: 0;
+  margin: 0;
+}
+
+/* VE's callout is open towards the popup: no border line between them. */
+.citoid--desktop .cdx-popover__arrow {
+  margin-top: 2px;
 }
 
 .citoid--desktop .cdx-popover__body {
@@ -547,13 +564,13 @@ const wrapperProps = computed((): Record<string, unknown> =>
 </style>
 
 <style scoped>
-/* VE inspector head (OOUI): close or back in a 52px cell, centred title, Insert filling the height. */
+/* VE inspector head (OOUI): close or back on the left, centred title, Insert filling the height (about 43px with the border). */
 .citoid__head {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: stretch;
   width: 100%;
-  min-height: 52px;
+  min-height: 42px;
   border-bottom: 1px solid var(--border-color-subtle, #c8ccd1);
 }
 
@@ -573,7 +590,7 @@ const wrapperProps = computed((): Record<string, unknown> =>
 }
 
 .citoid__insert.cdx-button {
-  min-height: 52px;
+  min-height: 42px;
   border-radius: 0;
   padding-inline: 20px;
 }
@@ -583,7 +600,7 @@ const wrapperProps = computed((): Record<string, unknown> =>
 }
 
 .citoid__head-spacer {
-  width: 52px;
+  width: 44px;
 }
 
 .citoid__tabs {

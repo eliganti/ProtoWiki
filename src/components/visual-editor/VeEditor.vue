@@ -26,6 +26,7 @@ import {
 import FindingBody from './FindingBody.vue'
 import CitoidDialog, { type CitationInsert, type ExistingReference } from './CitoidDialog.vue'
 import ReferenceFormDialog from './ReferenceFormDialog.vue'
+import { useContextPopupPosition } from './useContextPopupPosition'
 import { citationOf, useVeExtensions, type CitationValue } from './engine/extensions'
 import { citationToolFor, citationWikitext, renderWikitext } from './engine/citoid'
 import PublishDialog, { type DiffBlock } from './PublishDialog.vue'
@@ -1461,6 +1462,13 @@ function onCitationInsert(value: CitationInsert) {
 // ── Reference context and form (edit a reference, or a Citoid result before inserting) ──
 
 const refContext = ref<{ el: HTMLElement; citation: CitationValue | null; html: string } | null>(null)
+const refContextInner = ref<HTMLElement | null>(null)
+useContextPopupPosition({
+  active: () => !!refContext.value,
+  inner: refContextInner,
+  anchor: () => refContext.value?.el ?? null,
+  container: () => surfaceRef.value,
+})
 
 function referenceBodyHtml(el: Element): string {
   try {
@@ -1970,6 +1978,7 @@ const titleFor = (f: Finding) =>
       :host="page.host"
       :page-title="page.title"
       :anchor="citoid?.anchor ?? null"
+      :container="surfaceRef"
       :replace="citoid?.replace"
       :initial-query="citoid?.query"
       :references="existingReferences"
@@ -1982,12 +1991,12 @@ const titleFor = (f: Finding) =>
       v-if="refContext"
       :open="!!refContext"
       :anchor="refContext?.el ?? null"
-      placement="bottom-start"
+      placement="bottom"
       class="ve-ref-context"
       @update:open="(v: boolean) => !v && closeRefContext()"
     >
       <template v-if="refContext">
-        <div class="ve-ref-context__head">
+        <div ref="refContextInner" class="ve-ref-context__head">
           <CdxIcon :icon="refContextTool.icon" />
           <span class="ve-ref-context__title">{{ refContextTool.label }}</span>
           <CdxButton v-if="refContext.citation" action="progressive" @click="editReference">Edit</CdxButton>
