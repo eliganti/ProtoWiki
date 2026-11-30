@@ -92,6 +92,15 @@ Wikipedia, without another prototype's ideas built in.
 | Change | Why | Upstream |
 | --- | --- | --- |
 | `AGENTS.md`: "WMDE copy" section pointing to this skill | So every agent reads these rules | Not for upstream (WMDE-specific) |
+| Visual Editor: the toolbar's Cite button (and Cite in the mobile "+" menu) opens "Add a citation" at the cursor (`VeToolbar.vue`, `VeEditor.vue`) | Fix: it did nothing; in VE it opens Citoid where the cursor is | To offer |
+| Visual Editor: inserted citations keep their template and values (`data-ve-citation`); clicking a reference shows its context popup with "Edit", which opens a citation form with "Apply changes" (`engine/actions.ts`, `VeEditor.vue`, new `ReferenceFormDialog.vue`) | Fix: inserted references couldn't be edited | To offer |
+| Citoid: VE's pending look while looking up (moving stripes on the head and field, a `[…]` placeholder at the cursor) instead of a progress bar (`CitoidDialog.vue`, `VeEditor.vue`) | Fix: matches what VE shows | To offer |
+| Extension points for prototypes: `provideVeExtensions` with `citoidPdfSupport`, `citoidResultFooter` and `referenceForm` (new `engine/extensions.ts`, `CitoidDialog.vue`, `VeEditor.vue`, `engine/citoid.ts`) | Generic hooks, so proposals stay in their folder | To offer |
+| `ArticleLive`: `html` prop to show fixed article HTML instead of fetching it | Generic hook for fixed test data | To offer |
+
+Known gaps in the editor, not fixed yet: a new reference gets the next free number instead of
+renumbering the ones after it, and the references list at the bottom doesn't show new
+references.
 
 ## Decision log
 

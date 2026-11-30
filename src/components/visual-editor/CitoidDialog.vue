@@ -31,6 +31,7 @@ import {
 } from '@wikimedia/codex-icons'
 
 import { fetchTemplateData } from './engine/api'
+import { useVeExtensions, type CitationValue, type CitoidResultInfo } from './engine/extensions'
 import {
   CITE_TOOLS,
   CitoidError,
@@ -54,6 +55,8 @@ export interface CitationInsert {
   html: string
   /** Re-used reference: its footnote label. */
   reuseLabel?: string
+  /** Template and values, kept on the marker so the reference can be edited. */
+  citation?: CitationValue
 }
 
 const props = defineProps<{
@@ -67,12 +70,20 @@ const props = defineProps<{
   /** Lookup to run on open (Convert reference: the bare URL). */
   initialQuery?: string
   references: ExistingReference[]
+  /** Reopen where it was (after the reference form opened from a result closes). */
+  keepState?: boolean
 }>()
 
 const emit = defineEmits<{
   insert: [value: CitationInsert]
   cancel: []
+  /** A result's footer asked to edit it in the reference form before inserting. */
+  editResult: [index: number, citation: CitationValue]
+  /** Citoid is looking up (VE shows a placeholder reference at the cursor meanwhile). */
+  pending: [value: boolean]
 }>()
+
+const extensions = useVeExtensions()
 
 const isMobile = computed(() => props.skin === 'mobile')
 
@@ -89,7 +100,18 @@ const panel = ref<Panel>('lookup')
 const query = ref('')
 const loading = ref(false)
 const error = ref<CitoidError['kind'] | null>(null)
-const results = ref<{ template: string; wikitext: string; html: string; label: string; icon: Icon }[]>([])
+const results = ref<
+  {
+    template: string
+    params: [string, string][]
+    source: string[]
+    query: string
+    wikitext: string
+    html: string
+    label: string
+    icon: Icon
+  }[]
+>([])
 const credit = ref<string | null>(null)
 const reuseQuery = ref('')
 
@@ -125,6 +147,7 @@ watch(
   () => props.open,
   async (open) => {
     if (!open) return
+    if (props.keepState && panel.value === 'result') return
     reset()
     if (props.initialQuery) {
       await nextTick()
@@ -148,15 +171,26 @@ async function create() {
     return
   }
   loading.value = true
+  emit('pending', true)
   error.value = null
   try {
-    const items: CitoidItem[] = await lookupCitation(props.host, q)
+    const items: CitoidItem[] = await lookupCitation(props.host, q, { pdfSupport: extensions.citoidPdfSupport })
     const rendered = await Promise.all(
       items.map(async (item) => {
         const template = templateFor(item)
-        const wikitext = citationWikitext(template, citationParams(item, template))
+        const params = citationParams(item, template)
+        const wikitext = citationWikitext(template, params)
         const html = await renderWikitext(props.host, props.pageTitle, wikitext)
-        return { template, wikitext, html, label: toolFor(template)?.label ?? template, icon: iconFor(template) }
+        return {
+          template,
+          params,
+          source: item.source ?? [],
+          query: q,
+          wikitext,
+          html,
+          label: toolFor(template)?.label ?? template,
+          icon: iconFor(template),
+        }
       }),
     )
     results.value = rendered
@@ -167,8 +201,25 @@ async function create() {
     error.value = err instanceof CitoidError ? err.kind : 'general'
   } finally {
     loading.value = false
+    emit('pending', false)
   }
 }
+
+function resultInfo(r: (typeof results.value)[number]): CitoidResultInfo {
+  return { template: r.template, params: r.params, html: r.html, source: r.source, query: r.query }
+}
+
+/** The reference form changed a result before it was inserted: show the new values. */
+async function updateResult(index: number, citation: CitationValue) {
+  const r = results.value[index]
+  if (!r) return
+  const wikitext = citationWikitext(citation.template, citation.params)
+  const html = await renderWikitext(props.host, props.pageTitle, wikitext)
+  results.value[index] = { ...r, template: citation.template, params: citation.params, wikitext, html: html || wikitext }
+  results.value = [...results.value]
+}
+
+defineExpose({ updateResult })
 
 const errorText = computed(() =>
   error.value === 'pdf'
@@ -191,7 +242,10 @@ function back() {
 function insertResult(index = 0) {
   const result = results.value[index]
   if (!result) return
-  emit('insert', { html: result.html || result.wikitext })
+  emit('insert', {
+    html: result.html || result.wikitext,
+    citation: { template: result.template, params: result.params },
+  })
 }
 
 // Re-use
@@ -239,7 +293,7 @@ async function insertForm() {
   const wikitext = citationWikitext(formTemplate.value.template, params)
   const html = await renderWikitext(props.host, props.pageTitle, wikitext)
   inserting.value = false
-  emit('insert', { html: html || wikitext })
+  emit('insert', { html: html || wikitext, citation: { template: formTemplate.value.template, params } })
 }
 
 function basic() {
@@ -274,7 +328,7 @@ const wrapperProps = computed((): Record<string, unknown> =>
 <template>
   <component :is="wrapper" v-model:open="openModel" v-bind="wrapperProps">
     <template #header>
-      <div class="citoid__head">
+      <div class="citoid__head" :class="{ 'citoid--pending': loading }">
         <CdxButton
           v-if="panel === 'lookup'"
           weight="quiet"
@@ -322,6 +376,12 @@ const wrapperProps = computed((): Record<string, unknown> =>
           </div>
           <!-- eslint-disable-next-line vue/no-v-html -->
           <div class="citoid__result-preview" v-html="r.html || r.wikitext" />
+          <component
+            :is="extensions.citoidResultFooter"
+            v-if="extensions.citoidResultFooter"
+            :result="resultInfo(r)"
+            @edit="emit('editResult', i, { template: r.template, params: r.params })"
+          />
         </div>
         <div v-if="credit" class="citoid__credit">{{ credit }}</div>
       </template>
@@ -338,12 +398,13 @@ const wrapperProps = computed((): Record<string, unknown> =>
       <CdxTabs v-else v-model:active="tab" class="citoid__tabs">
         <CdxTab name="auto" label="Automatic">
           <div class="citoid__panel">
-            <CdxField>
+            <CdxField :class="{ 'citoid__field--pending': loading }">
               <template #label>Enter a link or reference code (ISBN, DOI or other) to create a citation</template>
               <div class="citoid__lookup">
                 <CdxTextInput
                   v-model="query"
                   class="citoid__lookup-input"
+                  :class="{ 'citoid--pending': loading }"
                   placeholder="e.g. http://www.example.com"
                   :disabled="loading"
                   :status="error ? 'error' : 'default'"
@@ -353,7 +414,6 @@ const wrapperProps = computed((): Record<string, unknown> =>
                 <CdxButton :disabled="!query.trim() || loading" @click="create">Create</CdxButton>
               </div>
             </CdxField>
-            <CdxProgressBar v-if="loading" inline aria-label="Looking up the citation" />
             <CdxMessage v-if="error" type="error" class="citoid__error">
               <p>{{ errorText }}</p>
               <p>Try another source or create one manually.</p>
@@ -421,6 +481,44 @@ const wrapperProps = computed((): Record<string, unknown> =>
 .citoid .cdx-tabs__prev-scroller,
 .citoid .cdx-tabs__next-scroller {
   display: none !important;
+}
+
+/* Looking up: OOUI's pending look, as VE shows it (moving stripes on the head and the field). */
+.citoid--pending,
+.citoid--pending .cdx-text-input__input {
+  background-color: var(--background-color-base, #fff);
+  background-image: linear-gradient(
+    135deg,
+    var(--background-color-interactive, #eaecf0) 25%,
+    transparent 25%,
+    transparent 50%,
+    var(--background-color-interactive, #eaecf0) 50%,
+    var(--background-color-interactive, #eaecf0) 75%,
+    transparent 75%,
+    transparent
+  );
+  background-size: 20px 20px;
+  animation: citoid-pending 650ms linear infinite;
+}
+
+.citoid__field--pending .cdx-label__label__text {
+  color: var(--color-disabled, #a2a9b1);
+}
+
+@keyframes citoid-pending {
+  from {
+    background-position: -20px 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .citoid--pending,
+  .citoid--pending .cdx-text-input__input {
+    animation: none;
+  }
 }
 
 /* Mobile: full screen. */
