@@ -126,6 +126,10 @@ export function useVisualEditorArticle(options: UseVisualEditorArticleOptions) {
       autoStartedForTitle = title
       startEditing(null)
     },
+    // After the reset below: when the page and its HTML arrive together
+    // (fixed article HTML), both run in one flush, and resetting last would
+    // leave edit mode.
+    { flush: 'post' },
   )
 
   watch(

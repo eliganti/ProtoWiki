@@ -1,0 +1,1564 @@
+{
+ "title": "Template:Cite web",
+ "description": "Formats a citation to a website using the provided information such as URL and title. Used only for sources that are not correctly described by the specific citation templates for books, journals, news sources, etc.",
+ "paramOrder": [
+  "last",
+  "first",
+  "author-link",
+  "last2",
+  "first2",
+  "author-link2",
+  "last3",
+  "first3",
+  "author-link3",
+  "last4",
+  "first4",
+  "author-link4",
+  "last5",
+  "first5",
+  "author-link5",
+  "last6",
+  "first6",
+  "author-link6",
+  "last7",
+  "first7",
+  "author-link7",
+  "last8",
+  "first8",
+  "author-link8",
+  "last9",
+  "first9",
+  "author-link9",
+  "last10",
+  "first10",
+  "author-link10",
+  "last11",
+  "first11",
+  "author-link11",
+  "last12",
+  "first12",
+  "author-link12",
+  "last13",
+  "first13",
+  "author-link13",
+  "last14",
+  "first14",
+  "author-link14",
+  "last15",
+  "first15",
+  "author-link15",
+  "author-mask",
+  "display-authors",
+  "name-list-style",
+  "date",
+  "year",
+  "orig-date",
+  "editor-last",
+  "editor-first",
+  "editor-link",
+  "editor2-last",
+  "editor2-first",
+  "editor2-link",
+  "editor3-last",
+  "editor3-first",
+  "editor3-link",
+  "editor4-last",
+  "editor4-first",
+  "editor4-link",
+  "editor5-last",
+  "editor5-first",
+  "editor5-link",
+  "editor6-last",
+  "editor6-first",
+  "editor6-link",
+  "editor7-last",
+  "editor7-first",
+  "editor7-link",
+  "editor8-last",
+  "editor8-first",
+  "editor8-link",
+  "editor9-last",
+  "editor9-first",
+  "editor9-link",
+  "others",
+  "title",
+  "script-title",
+  "trans-title",
+  "url",
+  "url-access",
+  "url-status",
+  "archive-url",
+  "archive-date",
+  "archive-format",
+  "access-date",
+  "website",
+  "department",
+  "series",
+  "publisher",
+  "place",
+  "page",
+  "pages",
+  "at",
+  "language",
+  "type",
+  "format",
+  "location",
+  "publication-place",
+  "publication-date",
+  "df",
+  "via",
+  "no-pp",
+  "arxiv",
+  "asin",
+  "asin-tld",
+  "bibcode",
+  "biorxiv",
+  "citeseerx",
+  "doi",
+  "doi-broken-date",
+  "isbn",
+  "issn",
+  "jfm",
+  "jstor",
+  "lccn",
+  "mr",
+  "oclc",
+  "ol",
+  "osti",
+  "pmc",
+  "pmid",
+  "rfc",
+  "ssrn",
+  "zbl",
+  "id",
+  "quote",
+  "trans-quote",
+  "ref",
+  "postscript",
+  "edition",
+  "bibcode-access",
+  "doi-access",
+  "hdl-access",
+  "jstor-access",
+  "ol-access",
+  "osti-access",
+  "agency",
+  "translator-last1",
+  "translator-first1",
+  "translator-link1"
+ ],
+ "params": {
+  "url": {
+   "label": "URL",
+   "description": "The URL (web address) of the source containing the cited information. Starts with \"https://...\".",
+   "required": true,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "URL"
+   ],
+   "type": "url"
+  },
+  "title": {
+   "label": "Title",
+   "description": "The title of the source page on the website; will display with quotation marks added. Usually found at the top of your web browser. Not the name of the website.",
+   "required": true,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "date": {
+   "label": "Source date",
+   "description": "Full date when the source was published; if unknown, use access-date instead; do not wikilink",
+   "required": false,
+   "suggested": true,
+   "deprecated": false,
+   "aliases": [],
+   "type": "date"
+  },
+  "access-date": {
+   "label": "URL access date",
+   "description": "The full date when the original URL was accessed; do not wikilink",
+   "required": false,
+   "suggested": true,
+   "deprecated": false,
+   "aliases": [
+    "accessdate"
+   ],
+   "type": "date"
+  },
+  "website": {
+   "label": "Name of the website",
+   "description": "Title (name) of the website (or its short URL if no plain-language title is discernible); may be wikilinked; will display in italics. Having both 'publisher' and 'website' is redundant in many cases.",
+   "required": false,
+   "suggested": true,
+   "deprecated": false,
+   "aliases": [
+    "work"
+   ],
+   "type": "string"
+  },
+  "publisher": {
+   "label": "Publisher",
+   "description": "Name of the publisher; may be wikilinked. Displays without italics. Having both 'publisher' and 'website' (a.k.a. 'work') is redundant in many cases.",
+   "required": false,
+   "suggested": true,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "last": {
+   "label": "Last name",
+   "description": "The surname of the author or given name of a single-name author; don't wikilink, use 'author-link'; can suffix with a numeral to add additional authors",
+   "required": false,
+   "suggested": true,
+   "deprecated": false,
+   "aliases": [
+    "last1",
+    "author",
+    "author1",
+    "author1-last",
+    "author-last",
+    "surname1",
+    "author-last1",
+    "subject1",
+    "surname",
+    "subject"
+   ],
+   "type": "line"
+  },
+  "first": {
+   "label": "First name",
+   "description": "Given or first name, middle names, or initials of the author; don't wikilink, use 'author-link'; can suffix with a numeral to add additional authors",
+   "required": false,
+   "suggested": true,
+   "deprecated": false,
+   "aliases": [
+    "given",
+    "author-first",
+    "first1",
+    "given1",
+    "author-first1",
+    "author1-first"
+   ],
+   "type": "line"
+  },
+  "author-link": {
+   "label": "Author link",
+   "description": "Title of existing Wikipedia article about the author; can suffix with a numeral to add additional authors",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author-link1",
+    "author1-link",
+    "subject-link",
+    "subject-link1",
+    "subject1-link",
+    "authorlink"
+   ],
+   "type": "wiki-page-name"
+  },
+  "last2": {
+   "label": "Last name 2",
+   "description": "The surname of the second author; don't wikilink, use 'author-link2'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author2"
+   ],
+   "type": "line"
+  },
+  "first2": {
+   "label": "First name 2",
+   "description": "Given or first name, middle names, or initials of the second author; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "author-link2": {
+   "label": "Author link 2",
+   "description": "Title of existing Wikipedia article about the second author.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author2-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "others": {
+   "label": "Others",
+   "description": "Used to record other (non-author) contributions to the work, such as 'Illustrated by John Smith' or 'Translated by John Smith'. Only one ''others'' parameter is allowed: e.g., 'Illustrated by Jane Doe; Translated by John Smith'",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "year": {
+   "label": "Year of publication",
+   "description": "Year of the source being referenced; deprecated in favor of 'date', except for the special case of ISO dates with disambiguating letter",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "orig-date": {
+   "label": "Original date",
+   "description": "Original date of publication; provide specifics",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "date"
+  },
+  "editor-last": {
+   "label": "Editor last name",
+   "description": "The surname of the editor; don't wikilink, use 'editor-link'; can suffix with a numeral to add additional editors.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "editor1-last",
+    "editor"
+   ],
+   "type": "line"
+  },
+  "editor-first": {
+   "label": "Editor first name",
+   "description": "Given or first name, middle names, or initials of the editor; don't wikilink, use 'editor-link'; can suffix with a numeral to add additional editors; alias of 'editor1-first'",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "editor1-first"
+   ],
+   "type": "line"
+  },
+  "editor-link": {
+   "label": "Editor link",
+   "description": "Title of existing Wikipedia article about the editor; can suffix with a numeral to add additional editors",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "editor1-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "series": {
+   "label": "Series identifier",
+   "description": "Series identifier when the source is part of a series, such as a book series or a journal",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "publication-place": {
+   "label": "Place of publication",
+   "description": "Publication place shows after title; if 'place' or 'location' are also given, they are displayed before the title prefixed with 'written at'",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "publication-date": {
+   "label": "Publication date",
+   "description": "Date of publication when different from the date the work was written; do not wikilink",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "date"
+  },
+  "page": {
+   "label": "Page",
+   "description": "Page in the source that supports the content; displays after 'p.'",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "pages": {
+   "label": "Pages",
+   "description": "Pages in the source that support the content (not an indication of the number of pages in the source); displays after 'pp.'",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "no-pp": {
+   "label": "No pp",
+   "description": "Set to 'y' to suppress the 'p.' or 'pp.' display with 'page' or 'pages' when inappropriate (such as 'Front cover')",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "boolean"
+  },
+  "at": {
+   "label": "At",
+   "description": "May be used instead of 'page' or 'pages' where a page number is inappropriate or insufficient",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "language": {
+   "label": "Language",
+   "description": "The language in which the source is written, if not English; use a two-letter language code or the full language name. Do not use icons or templates. Separate multiple languages with commas",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "lang"
+   ],
+   "type": "string"
+  },
+  "script-title": {
+   "label": "Script title",
+   "description": "For titles in languages that do not use a Latin-based alphabet (Arabic, Chinese, Cyrillic, Greek, Hebrew, Japanese, Korean, etc.). Prefix with two-character ISO639-1 language code followed by a colon.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "trans-title": {
+   "label": "Translated title",
+   "description": "An English language title, if the source cited is in a foreign language; 'language' is recommended",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "type": {
+   "label": "Type",
+   "description": "Additional information about the media type of the source; format in sentence case",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "format": {
+   "label": "Format",
+   "description": "Format of the work referred to by 'url'; examples: PDF, DOC, XLS; do not specify HTML",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "arxiv": {
+   "label": "arXiv identifier",
+   "description": "An identifier for arXive electronic preprints of scientific papers",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "asin": {
+   "label": "ASIN",
+   "description": "Amazon Standard Identification Number; 10 characters",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "asin-tld": {
+   "label": "ASIN TLD",
+   "description": "ASIN top-level domain for Amazon sites other than the US",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "bibcode": {
+   "label": "Bibcode",
+   "description": "Bibliographic Reference Code (REFCODE); 19 characters",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "biorxiv": {
+   "label": "biorXiv",
+   "description": "biorXiv identifier; 6 digits",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "citeseerx": {
+   "label": "CiteSeerX",
+   "description": "CiteSeerX identifier; found after the 'doi=' query parameter",
+   "required": false,
+   "suggested": false,
+   "deprecated": true,
+   "aliases": [],
+   "type": "line"
+  },
+  "doi": {
+   "label": "DOI",
+   "description": "Digital Object Identifier; begins with '10.'",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "doi-broken-date": {
+   "label": "DOI broken date",
+   "description": "The date that the DOI was determined to be broken",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "date"
+  },
+  "isbn": {
+   "label": "ISBN",
+   "description": "International Standard Book Number; use the 13-digit ISBN where possible",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "issn": {
+   "label": "ISSN",
+   "description": "International Standard Serial Number; 8 characters; may be split into two groups of four using a hyphen",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "jfm": {
+   "label": "jfm code",
+   "description": "Jahrbuch über die Fortschritte der Mathematik classification code",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "jstor": {
+   "label": "JSTOR",
+   "description": "JSTOR identifier",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "lccn": {
+   "label": "LCCN",
+   "description": "Library of Congress Control Number",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "mr": {
+   "label": "MR",
+   "description": "Mathematical Reviews identifier",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "oclc": {
+   "label": "OCLC",
+   "description": "Online Computer Library Center number",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "ol": {
+   "label": "OL",
+   "description": "Open Library identifier",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "osti": {
+   "label": "OSTI",
+   "description": "Office of Scientific and Technical Information identifier",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "pmc": {
+   "label": "PMC",
+   "description": "PubMed Center article number",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "pmid": {
+   "label": "PMID",
+   "description": "PubMed Unique Identifier",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "rfc": {
+   "label": "RFC",
+   "description": "Request for Comments number",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "ssrn": {
+   "label": "SSRN",
+   "description": "Social Science Research Network",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "zbl": {
+   "label": "Zbl",
+   "description": "Zentralblatt MATH journal identifier",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "id": {
+   "label": "id",
+   "description": "A unique identifier used where none of the specialized ones are applicable",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "archive-url": {
+   "label": "Archive URL",
+   "description": "The URL of an archived copy of a web page, if or in case the URL becomes unavailable; requires 'archive-date'",
+   "required": false,
+   "suggested": true,
+   "deprecated": false,
+   "aliases": [
+    "archiveurl"
+   ],
+   "type": "url"
+  },
+  "archive-date": {
+   "label": "Archive date",
+   "description": "Date when the original URL was archived; do not wikilink",
+   "required": false,
+   "suggested": true,
+   "deprecated": false,
+   "aliases": [
+    "archivedate"
+   ],
+   "type": "date"
+  },
+  "archive-format": {
+   "label": "Archive format",
+   "description": "Format of the archived copy; do not specify HTML",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "quote": {
+   "label": "Quote",
+   "description": "Relevant text quoted from the source; displays last, enclosed in quotes; must include terminating punctuation",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "trans-quote": {
+   "label": "Translated quote",
+   "description": "English translation of the quotation if the source quoted is in a foreign language. Displays in square brackets.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "ref": {
+   "label": "Ref",
+   "description": "An anchor identifier; can be made the target of wikilinks to full references",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "postscript": {
+   "label": "Postscript",
+   "description": "The closing punctuation for the citation; ignored if 'quote' is defined",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "author-mask": {
+   "label": "Author mask",
+   "description": "Replaces the name of the first author with em dashes or text; set to a numeric value 'n' to set the dash 'n' em spaces wide; set to a text value to display the text without a trailing author separator; for example, 'with' instead",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "last3": {
+   "label": "Last name 3",
+   "description": "The surname of the third author; don't wikilink, use 'author-link3'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author3"
+   ],
+   "type": "line"
+  },
+  "first3": {
+   "label": "First name 3",
+   "description": "Given or first name, middle names, or initials of the third author; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "author-link3": {
+   "label": "Author link 3",
+   "description": "Title of existing Wikipedia article about the third author.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author3-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "last4": {
+   "label": "Last name 4",
+   "description": "The surname of the fourth author; don't wikilink, use 'author-link4'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author4"
+   ],
+   "type": "line"
+  },
+  "first4": {
+   "label": "First name 4",
+   "description": "Given or first name, middle names, or initials of the fourth author; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "author-link4": {
+   "label": "Author link 4",
+   "description": "Title of existing Wikipedia article about the fourth author.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author4-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "last5": {
+   "label": "Last name 5",
+   "description": "The surname of the fifth author; don't wikilink, use 'author-link5'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author5"
+   ],
+   "type": "line"
+  },
+  "first5": {
+   "label": "First name 5",
+   "description": "Given or first name, middle names, or initials of the fifth author; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "author-link5": {
+   "label": "Author link 5",
+   "description": "Title of existing Wikipedia article about the fifth author.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author5-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "last6": {
+   "label": "Last name 6",
+   "description": "The surname of the sixth author; don't wikilink, use 'author-link6'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author6"
+   ],
+   "type": "line"
+  },
+  "first6": {
+   "label": "First name 6",
+   "description": "Given or first name, middle names, or initials of the sixth author; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "author-link6": {
+   "label": "Author link 6",
+   "description": "Title of existing Wikipedia article about the sixth author.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author6-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "last7": {
+   "label": "Last name 7",
+   "description": "The surname of the seventh author; don't wikilink, use 'author-link7'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author7"
+   ],
+   "type": "line"
+  },
+  "first7": {
+   "label": "First name 7",
+   "description": "Given or first name, middle names, or initials of the seventh author; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "author-link7": {
+   "label": "Author link 7",
+   "description": "Title of existing Wikipedia article about the seventh author.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author7-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "last8": {
+   "label": "Last name 8",
+   "description": "The surname of the eighth author; don't wikilink, use 'author-link8'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author8"
+   ],
+   "type": "line"
+  },
+  "first8": {
+   "label": "First name 8",
+   "description": "Given or first name, middle names, or initials of the eighth author; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "author-link8": {
+   "label": "Author link 8",
+   "description": "Title of existing Wikipedia article about the eighth author.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author8-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "last9": {
+   "label": "Last name 9",
+   "description": "The surname of the ninth author; don't wikilink, use 'author-link9'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author9"
+   ],
+   "type": "line"
+  },
+  "first9": {
+   "label": "First name 9",
+   "description": "Given or first name, middle names, or initials of the ninth author; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "author-link9": {
+   "label": "Author link 9",
+   "description": "Title of existing Wikipedia article about the ninth author.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author9-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "display-authors": {
+   "label": "Display authors",
+   "description": "Number of authors to display before 'et al.' is used. By default, all authors are displayed. Examples: |display-authors=2 will display only the first two authors in a citation followed by et al. |display-authors=etal displays all authors in the list followed by et al.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "name-list-style": {
+   "label": "Name list style",
+   "description": "Set to 'amp' or 'and' to change the separator between the last two names of the name list to ' & ' or ' and ', respectively. Set to 'vanc' to display name lists in Vancouver style.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "editor2-last": {
+   "label": "Editor last name 2",
+   "description": "The surname of the second editor; don't wikilink, use 'editor2-link'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "editor2"
+   ],
+   "type": "line"
+  },
+  "editor2-first": {
+   "label": "Editor first name 2",
+   "description": "Given or first name, middle names, or initials of the second editor; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "editor3-last": {
+   "label": "Editor last name 3",
+   "description": "The surname of the third editor; don't wikilink, use 'editor3-link'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "editor3"
+   ],
+   "type": "line"
+  },
+  "editor3-first": {
+   "label": "Editor first name 3",
+   "description": "Given or first name, middle names, or initials of the third editor; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "editor4-last": {
+   "label": "Editor last name 4",
+   "description": "The surname of the fourth editor; don't wikilink, use 'editor4-link'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "editor4"
+   ],
+   "type": "line"
+  },
+  "editor4-first": {
+   "label": "Editor first name 4",
+   "description": "Given or first name, middle names, or initials of the fourth editor; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "editor5-last": {
+   "label": "Editor last name 5",
+   "description": "The surname of the fifth editor; don't wikilink, use 'editor5-link'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "editor5"
+   ],
+   "type": "line"
+  },
+  "editor5-first": {
+   "label": "Editor first name 5",
+   "description": "Given or first name, middle names, or initials of the fifth editor; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "editor6-last": {
+   "label": "Editor last name 6",
+   "description": "The surname of the sixth editor; don't wikilink, use 'editor6-link'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "editor6"
+   ],
+   "type": "line"
+  },
+  "editor6-first": {
+   "label": "Editor first name 6",
+   "description": "Given or first name, middle names, or initials of the sixth editor; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "editor7-last": {
+   "label": "Editor last name 7",
+   "description": "The surname of the seventh editor; don't wikilink, use 'editor7-link'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "editor7"
+   ],
+   "type": "line"
+  },
+  "editor7-first": {
+   "label": "Editor first name 7",
+   "description": "Given or first name, middle names, or initials of the seventh editor; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "editor8-last": {
+   "label": "Editor last name 8",
+   "description": "The surname of the eighth editor; don't wikilink, use 'editor8-link'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "editor8"
+   ],
+   "type": "line"
+  },
+  "editor8-first": {
+   "label": "Editor first name 8",
+   "description": "Given or first name, middle names, or initials of the eighth editor; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "editor9-last": {
+   "label": "Editor last name 9",
+   "description": "The surname of the ninth editor; don't wikilink, use 'editor9-link'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "editor9"
+   ],
+   "type": "line"
+  },
+  "editor9-first": {
+   "label": "Editor first name 9",
+   "description": "Given or first name, middle names, or initials of the ninth editor; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "editor2-link": {
+   "label": "Editor link 2",
+   "description": "Title of existing Wikipedia article about the second editor.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "wiki-page-name"
+  },
+  "editor3-link": {
+   "label": "Editor link 3",
+   "description": "Title of existing Wikipedia article about the third editor.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "wiki-page-name"
+  },
+  "editor4-link": {
+   "label": "Editor link 4",
+   "description": "Title of existing Wikipedia article about the fourth editor.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "wiki-page-name"
+  },
+  "editor5-link": {
+   "label": "Editor link 5",
+   "description": "Title of existing Wikipedia article about the fifth editor.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "wiki-page-name"
+  },
+  "editor6-link": {
+   "label": "Editor link 6",
+   "description": "Title of existing Wikipedia article about the sixth editor.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "wiki-page-name"
+  },
+  "editor7-link": {
+   "label": "Editor link 7",
+   "description": "Title of existing Wikipedia article about the seventh editor.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "wiki-page-name"
+  },
+  "editor8-link": {
+   "label": "Editor link 8",
+   "description": "Title of existing Wikipedia article about the eighth editor.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "wiki-page-name"
+  },
+  "editor9-link": {
+   "label": "Editor link 9",
+   "description": "Title of existing Wikipedia article about the ninth editor.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "wiki-page-name"
+  },
+  "edition": {
+   "label": "Edition",
+   "description": "Specify the edition or revision of the source, when applicable. For example: '2nd' or '5.1'. What you supply here is suffixed by ' ed.'",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "url-access": {
+   "label": "URL access level",
+   "description": "Classification of the access restrictions on the URL",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "bibcode-access": {
+   "label": "Bibcode access level",
+   "description": "If the full text is available from ADS via this Bibcode, type 'free'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "doi-access": {
+   "label": "DOI access level",
+   "description": "If the full text is free to read via the DOI, type 'free'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "hdl-access": {
+   "label": "HDL access level",
+   "description": "If the full text is free to read via the HDL, type 'free'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "jstor-access": {
+   "label": "Jstor access level",
+   "description": "If the full text is free to read on Jstor, type 'free'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "ol-access": {
+   "label": "OpenLibrary access level",
+   "description": "If the full text is free to read on OpenLibrary, type 'free'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "osti-access": {
+   "label": "OSTI access level",
+   "description": "If the full text is free to read on OSTI, type 'free'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "via": {
+   "label": "Published via",
+   "description": "Name of the entity hosting the original copy of the work, if different from the publisher. This entity is committed not to alter the work.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "url-status": {
+   "label": "URL status",
+   "description": "If set to 'live', the title display is adjusted; useful for when the URL is archived preemptively but still live. Set to \"dead\" or 'usurped' for broken links. Entering 'unfit' or 'usurped' makes the original link not appear at all.",
+   "required": false,
+   "suggested": true,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "agency": {
+   "label": "Agency",
+   "description": "The news agency (wire service) that provided the content; examples: Associated Press, Reuters, Agence France-Presse",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "place": {
+   "label": "Place",
+   "description": "For news stories with a dateline, the location where the story was written; will be treated as the publication place if publication place is absent; alias of 'location'",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "author-link10": {
+   "label": "Author link 10",
+   "description": "Title of existing Wikipedia article about the tenth author.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author10-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "author-link11": {
+   "label": "Author link 11",
+   "description": "Title of existing Wikipedia article about the eleventh author.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author11-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "last10": {
+   "label": "Last name 10",
+   "description": "The surname of the tenth author; don't wikilink, use 'author-link10'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author10"
+   ],
+   "type": "line"
+  },
+  "first10": {
+   "label": "First name 10",
+   "description": "Given or first name, middle names, or initials of the tenth author; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "first11": {
+   "label": "First name 11",
+   "description": "Given or first name, middle names, or initials of the eleventh author; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "last11": {
+   "label": "Last name 11",
+   "description": "The surname of the eleventh author; don't wikilink, use 'author-link11'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author11"
+   ],
+   "type": "line"
+  },
+  "last12": {
+   "label": "Last name 12",
+   "description": "The surname of the twelfth author; don't wikilink, use 'author-link12'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author12"
+   ],
+   "type": "line"
+  },
+  "first12": {
+   "label": "First name 12",
+   "description": "Given or first name, middle names, or initials of the twelfth author; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "author-link12": {
+   "label": "Author link 12",
+   "description": "Title of existing Wikipedia article about the twelfth author.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author12-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "last13": {
+   "label": "Last name 13",
+   "description": "The surname of the thirteenth author; don't wikilink, use 'author-link13'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author13"
+   ],
+   "type": "line"
+  },
+  "first13": {
+   "label": "First name 13",
+   "description": "Given or first name, middle names, or initials of the thirteenth author; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "author-link13": {
+   "label": "Author link 13",
+   "description": "Title of existing Wikipedia article about the thirteenth author.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author13-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "last14": {
+   "label": "Last name 14",
+   "description": "The surname of the fourteenth author; don't wikilink, use 'author-link14'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author14"
+   ],
+   "type": "line"
+  },
+  "first14": {
+   "label": "First name 14",
+   "description": "Given or first name, middle names, or initials of the fourteenth author; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "author-link14": {
+   "label": "Author link 14",
+   "description": "Title of existing Wikipedia article about the fourteenth author.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author14-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "last15": {
+   "label": "Last name 15",
+   "description": "The surname of the fifteenth author; don't wikilink, use 'author-link15'.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author15"
+   ],
+   "type": "line"
+  },
+  "first15": {
+   "label": "First name 15",
+   "description": "Given or first name, middle names, or initials of the fifteenth author; don't wikilink.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "author-link15": {
+   "label": "Author link 15",
+   "description": "Title of existing Wikipedia article about the fifteenth author.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [
+    "author15-link"
+   ],
+   "type": "wiki-page-name"
+  },
+  "df": {
+   "label": "Date format",
+   "description": "Sets rendered dates to the specified format",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "string"
+  },
+  "translator-last1": {
+   "label": "Translator last name",
+   "description": "The surname of the translator; don't wikilink, use 'translator-link'; can suffix with a numeral to add additional translators.",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "translator-first1": {
+   "label": "Translator first name",
+   "description": "Given or first name, middle names, or initials of the translator; don't wikilink, use 'translator-link1'; can suffix with a numeral to add additional editors",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "line"
+  },
+  "translator-link1": {
+   "label": "Translator link",
+   "description": "Title of existing Wikipedia article about the translator; can suffix with a numeral to add additional translators",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "wiki-page-name"
+  },
+  "location": {
+   "label": "Location",
+   "description": "Location of publisher/publication; not the specific story byline",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "unknown"
+  },
+  "department": {
+   "label": "Department",
+   "description": "Department of the website, if present ",
+   "required": false,
+   "suggested": false,
+   "deprecated": false,
+   "aliases": [],
+   "type": "unknown"
+  }
+ }
+}
