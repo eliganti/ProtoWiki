@@ -56,6 +56,9 @@ full-size export (often 6,000 pixels or more) is unreadable as one image.
 ## What's in a request
 
 - **Read me:** instructions for the designer; may be missing.
+- **For the builder:** the request's own copy of the contract above, so it
+  travels with every request, whether it arrives as a PNG, a PDF or a Figma
+  link. It says what to build; this file adds how to build and hand it back.
 - **Setup:** fields with a label, a grey hint listing the choices, and the
   designer's answer in a box. `*` marks required fields. "…" means not filled
   in: use the default.
