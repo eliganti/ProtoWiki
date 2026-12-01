@@ -25,7 +25,6 @@
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import {
-  CdxAccordion,
   CdxButton,
   CdxCheckbox,
   CdxDialog,
@@ -39,10 +38,7 @@ import {
 import {
   cdxIconAdd,
   cdxIconClose,
-  cdxIconCollapse,
-  cdxIconExpand,
   cdxIconInfo,
-  cdxIconLinkExternal,
   cdxIconPuzzle,
   cdxIconSubtract,
 } from '@wikimedia/codex-icons'
@@ -56,7 +52,7 @@ import { previewCitation } from './preview'
 import RefPreview from './RefPreview.vue'
 import { activeNotice, design, noticeParts, pdfUrls, revealStyle, versionOf } from './state'
 import TemplateDoc from './TemplateDoc.vue'
-import { templateInfo, templatePageUrl, type TemplateField } from './templateData'
+import { templateInfo, type TemplateField } from './templateData'
 
 const props = defineProps<{
   open: boolean
@@ -106,7 +102,6 @@ const searchingAll = computed(() => searchAll.value && !!q.value)
 const mark = computed(() => versionOf('markRequired'))
 const below = computed(() => design.descBelow.on)
 const templateDesc = computed(() => versionOf('hideTemplateDesc'))
-const templatePage = computed(() => templatePageUrl(props.host, template.value))
 
 /**
  * Hidden descriptions. "revealStyle" (when on) is one way for the template
@@ -128,9 +123,8 @@ function setCollapsible(key: string, value: boolean) {
     docCollapsible.value = { ...docCollapsible.value, [key]: value }
 }
 /** Does this (i) open a popover (else it opens the description in place)? */
-function infoIsPopover(key: string) {
-  if (reveal.value) return reveal.value === 'popover'
-  return key === TEMPLATE && templateDesc.value === 'info'
+function infoIsPopover(_key: string) {
+  return reveal.value === 'popover'
 }
 function onInfo(key: string, event: MouseEvent) {
   if (!infoIsPopover(key)) return toggleDoc(key)
@@ -141,34 +135,21 @@ function isInfoOpen(key: string) {
   return infoIsPopover(key) ? docPopover.value?.key === key : !!docOpen.value[key]
 }
 
-/** How the template description shows. */
+/**
+ * How the template description shows: as today, or hidden ("hideTemplateDesc")
+ * and opened the same way as the fields' descriptions ("revealStyle"; while
+ * that's off, today's "More").
+ */
 const tplMode = computed(() => {
   if (!description.value || !templateDesc.value) return 'shown'
-  if (reveal.value === 'popover') return 'popover'
-  if (reveal.value) return 'doc'
-  const modes = {
-    info: 'popover',
-    inline: 'inline',
-    toggle: 'toggle',
-    more: 'doc',
-    accordion: 'accordion',
-    link: 'link-only',
-  } as const
-  return modes[templateDesc.value as keyof typeof modes] ?? 'shown'
+  return reveal.value === 'popover' ? 'popover' : 'doc'
 })
-/** Lines of the template description that show: the first line for "More" and "Click the text". */
+/** Lines of the template description that show: none for buttons and links, the first line otherwise. */
 const tplShow = computed(() =>
-  reveal.value === 'more' ||
-  reveal.value === 'text' ||
-  (!reveal.value && templateDesc.value === 'more')
-    ? 1
-    : 0,
+  reveal.value === 'info' || reveal.value === 'popover' || reveal.value === 'link' ? 0 : 1,
 )
 const tplInfo = computed(
-  () =>
-    tplMode.value === 'popover' ||
-    tplMode.value === 'inline' ||
-    (tplMode.value === 'doc' && reveal.value === 'info'),
+  () => tplMode.value === 'popover' || (tplMode.value === 'doc' && reveal.value === 'info'),
 )
 
 /** Today's options list: "Hide unused" hides the options not in use; "Show all" shows them again. */
@@ -466,91 +447,41 @@ const openModel = computed({
           </CdxMessage>
 
           <div class="ref-form__template">
-            <!-- "hideTemplateDesc" accordion: the template name opens the description. -->
-            <CdxAccordion
-              v-if="tplMode === 'accordion'"
-              class="ref-form__template-accordion"
-              separation="minimal"
-            >
-              <template #title>
-                <span class="ref-form__template-name">
-                  <CdxIcon :icon="cdxIconPuzzle" size="small" />
-                  <span>{{ template }}</span>
-                </span>
-              </template>
-              <div class="ref-form__template-doc">
-                <TemplateDoc :description="description" :template="template" :host="host" />
-              </div>
-            </CdxAccordion>
-
-            <template v-else>
-              <div class="ref-form__template-name">
-                <CdxIcon :icon="cdxIconPuzzle" size="small" />
-                <span>{{ template }}</span>
-                <!-- An (i) button: a popover, or the description under the name. -->
-                <CdxButton
-                  v-if="tplInfo"
-                  weight="quiet"
-                  size="small"
-                  class="ref-form__template-info"
-                  :aria-label="`About ${template}`"
-                  :aria-expanded="isInfoOpen(TEMPLATE)"
-                  @click="onInfo(TEMPLATE, $event)"
-                >
-                  <CdxIcon :icon="cdxIconInfo" />
-                </CdxButton>
-                <!-- "hideTemplateDesc" link: only the template's page. -->
-                <a
-                  v-if="tplMode === 'link-only'"
-                  class="ref-form__template-link"
-                  :href="templatePage"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  Template page
-                  <CdxIcon :icon="cdxIconLinkExternal" size="x-small" />
-                </a>
-              </div>
-
-              <!-- "hideTemplateDesc" toggle: "Show description" opens it in place. -->
+            <div class="ref-form__template-name">
+              <CdxIcon :icon="cdxIconPuzzle" size="small" />
+              <span>{{ template }}</span>
+              <!-- "revealStyle" (i): a popover, or the description under the name. -->
               <CdxButton
-                v-if="tplMode === 'toggle'"
+                v-if="tplInfo"
                 weight="quiet"
-                action="progressive"
                 size="small"
-                class="ref-form__template-toggle"
-                :aria-expanded="!!docOpen[TEMPLATE]"
-                @click="toggleDoc(TEMPLATE)"
+                class="ref-form__template-info"
+                :aria-label="`About ${template}`"
+                :aria-expanded="isInfoOpen(TEMPLATE)"
+                @click="onInfo(TEMPLATE, $event)"
               >
-                <CdxIcon :icon="docOpen[TEMPLATE] ? cdxIconCollapse : cdxIconExpand" />
-                {{ docOpen[TEMPLATE] ? 'Hide description' : 'Show description' }}
+                <CdxIcon :icon="cdxIconInfo" />
               </CdxButton>
+            </div>
 
-              <!-- Today, or opened with the (i) button or "Show description". -->
-              <div
-                v-if="
-                  tplMode === 'shown' ||
-                  ((tplMode === 'inline' || tplMode === 'toggle') && docOpen[TEMPLATE])
-                "
-                class="ref-form__template-doc"
-              >
-                <TemplateDoc :description="description" :template="template" :host="host" />
-              </div>
+            <!-- Today: shown. -->
+            <div v-if="tplMode === 'shown'" class="ref-form__template-doc">
+              <TemplateDoc :description="description" :template="template" :host="host" />
+            </div>
 
-              <!-- Hidden or cut to its first line, opened as "revealStyle" (or "collapseDesc") says. -->
-              <FieldDoc
-                v-if="tplMode === 'doc'"
-                :over="tplShow"
-                :show="tplShow"
-                ignore-focus
-                :open="!!docOpen[TEMPLATE]"
-                class="ref-form__template-doc"
-                @toggle="toggleDoc(TEMPLATE)"
-                @collapsible="(v: boolean) => setCollapsible(TEMPLATE, v)"
-              >
-                <TemplateDoc :description="description" :template="template" :host="host" />
-              </FieldDoc>
-            </template>
+            <!-- "hideTemplateDesc": hidden or cut to its first line, opened as "revealStyle" says. -->
+            <FieldDoc
+              v-else-if="tplMode === 'doc'"
+              :over="tplShow"
+              :show="tplShow"
+              ignore-focus
+              :open="!!docOpen[TEMPLATE]"
+              class="ref-form__template-doc"
+              @toggle="toggleDoc(TEMPLATE)"
+              @collapsible="(v: boolean) => setCollapsible(TEMPLATE, v)"
+            >
+              <TemplateDoc :description="description" :template="template" :host="host" />
+            </FieldDoc>
           </div>
 
           <!-- One popover for every (i) that opens a description in a popover. -->
@@ -770,6 +701,19 @@ const openModel = computed({
 </template>
 
 <style>
+/*
+ * The (i) popover's arrow opens into the popover, without the border line
+ * between them (as VE's popups, and "Add a citation" in this editor). Codex
+ * rotates the arrow by side: 45deg when it's on top, 225deg at the bottom.
+ */
+.ref-form__doc-popover .cdx-popover__arrow[style*='rotate(45deg)'] {
+  margin-top: 2px;
+}
+
+.ref-form__doc-popover .cdx-popover__arrow[style*='rotate(225deg)'] {
+  margin-bottom: 2px;
+}
+
 .ref-form.cdx-dialog {
   width: min(920px, calc(100vw - 48px));
   max-width: none;
@@ -870,19 +814,6 @@ const openModel = computed({
   margin-inline-start: -4px;
 }
 
-.ref-form__template-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-inline-start: var(--spacing-50, 8px);
-  font-weight: var(--font-weight-normal, 400);
-  font-size: var(--font-size-small, 14px);
-}
-
-.ref-form__template-link .cdx-icon {
-  color: inherit;
-}
-
 /* The template's description (TemplateDoc): small and subtle, as in today's dialog. */
 .ref-form__template-doc {
   margin-top: var(--spacing-25, 4px);
@@ -902,18 +833,6 @@ const openModel = computed({
 .ref-form__template-popover .ref-form__template-doc {
   margin: 0;
   color: inherit;
-}
-
-.ref-form__template-toggle {
-  margin: var(--spacing-25, 4px) 0 0 -6px;
-}
-
-.ref-form__template-accordion {
-  margin-inline: -12px;
-}
-
-.ref-form__template-accordion :deep(.cdx-accordion__header__title) {
-  font-weight: var(--font-weight-bold, 700);
 }
 
 /* A field: label (with an (i) when "revealStyle" puts it there), description, input. */

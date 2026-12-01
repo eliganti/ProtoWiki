@@ -9,7 +9,7 @@
  * the id of the version. The notices also carry custom copy:
  *   popup=off|<version>|custom (+ popup-text, popup-type, popup-button, popup-name)
  *   form=off|<version>|custom (+ form-text, form-type, form-name)
- * Other parameters: collapse-style=subtle|icon|text|more, reveal-show and
+ * Other parameters: reveal-show and
  * reveal-hide (the text link's words), demo-pdf (the demo PDF link, see
  * demoPdf.ts), exp=0|1, entry=suggestion|cite, test=1,
  * show=<change> (open the page where that change shows, see present.ts).
@@ -174,36 +174,10 @@ export const CHANGES: ChangeInfo[] = [
     offValue: 'off',
     versions: [
       {
-        id: 'info',
-        name: 'Info button, popover',
-        description: 'An info button next to the template name opens the description in a popover.',
-      },
-      {
-        id: 'inline',
-        name: 'Info button, in place',
-        description: 'An info button next to the template name opens the description under it.',
-      },
-      {
-        id: 'toggle',
-        name: 'Show description',
-        description: 'A "Show description" button under the template name opens it in place.',
-      },
-      {
-        id: 'more',
-        name: 'First line, "More"',
+        id: 'hidden',
+        name: 'Hidden',
         description:
-          'The first line of the description, with "More" (as today\'s field descriptions).',
-      },
-      {
-        id: 'accordion',
-        name: 'Accordion',
-        description: 'The template name is an accordion that opens the description.',
-      },
-      {
-        id: 'link',
-        name: 'Only a link',
-        description:
-          "No description in the form: a link next to the template name opens the template's page.",
+          'The description is hidden; it opens as change 7 sets (while 7 is off: the first line with a blue "More", as today\'s field descriptions).',
       },
     ],
   },
@@ -240,7 +214,7 @@ export const CHANGES: ChangeInfo[] = [
         id: 'link',
         name: 'Text link',
         description:
-          'A text link under the template name and in each field opens the description; you can change its words.',
+          'Grey link-like text (a quiet button) under the template name and in each field opens the description; you can change its words.',
       },
       {
         id: 'popover',
@@ -252,13 +226,19 @@ export const CHANGES: ChangeInfo[] = [
         id: 'more',
         name: '"More" at the end of the line',
         description:
-          'Today\'s pattern for field descriptions, also for the template: the first line, with a blue "More".',
+          'Today\'s pattern for field descriptions, also for the template: the first line, with a blue "More"; you can change its words.',
       },
       {
         id: 'text',
         name: 'Click the text',
         description:
-          'The visible part ends with "…" and opens when clicked, as VisualEditor does on small screens.',
+          'The visible part ends with "…" and opens when clicked, as VisualEditor does on small screens. At least the first line shows.',
+      },
+      {
+        id: 'icon',
+        name: 'Small icon',
+        description:
+          'A small grey icon at the end of the visible text opens the rest; an info icon when nothing shows.',
       },
     ],
   },
@@ -342,24 +322,10 @@ export const changeInfo = (id: ChangeId) => INFO.get(id)!
 
 type Entry = 'cite' | 'suggestion'
 
-/** "Collapse descriptions": how the button that opens a description looks. */
-export type CollapseStyle = 'more' | 'subtle' | 'icon' | 'text'
-export const COLLAPSE_STYLES: { id: CollapseStyle; name: string; description: string }[] = [
-  { id: 'subtle', name: 'Grey text', description: 'A small grey "More" (or "Show description").' },
-  { id: 'icon', name: 'Icon', description: 'A small grey icon button; an info icon with 0 lines.' },
-  {
-    id: 'text',
-    name: 'Click the text',
-    description:
-      'The description ends with "…" and opens when clicked. With 0 lines it opens only when the field is focused.',
-  },
-  { id: 'more', name: 'Blue "More"', description: 'As today: a blue "More" button with an icon.' },
-]
-const isCollapseStyle = (v: unknown): v is CollapseStyle => COLLAPSE_STYLES.some((c) => c.id === v)
-
 /** "revealStyle": one way to open hidden descriptions, for the template and the fields. */
-export type RevealStyle = 'info' | 'link' | 'popover' | 'more' | 'text'
+export type RevealStyle = 'info' | 'link' | 'popover' | 'more' | 'text' | 'icon'
 export const REVEAL_LINK_DEFAULTS = { show: 'Show description', hide: 'Hide description' }
+export const REVEAL_MORE_DEFAULTS = { show: 'More', hide: 'Less' }
 interface ChangeState {
   on: boolean
   version: string
@@ -380,7 +346,7 @@ function defaults() {
       hideUnused: { on: true, version: 'collapsed' },
       markRequired: { on: true, version: 'required' },
       descBelow: { on: true, version: 'below' },
-      hideTemplateDesc: { on: true, version: 'info' },
+      hideTemplateDesc: { on: true, version: 'hidden' },
       collapseDesc: { on: true, version: '2' },
       revealStyle: { on: true, version: 'info' },
       expandOnFocus: { on: true, version: 'on' },
@@ -392,9 +358,10 @@ function defaults() {
     local: { popupNotice: [], formNotice: [] } as Record<NoticeId, NoticeVersion[]>,
     noticeForExperienced: true,
     entry: 'cite' as Entry,
-    collapseStyle: 'subtle' as CollapseStyle,
     revealShow: REVEAL_LINK_DEFAULTS.show,
     revealHide: REVEAL_LINK_DEFAULTS.hide,
+    moreShow: REVEAL_MORE_DEFAULTS.show,
+    moreHide: REVEAL_MORE_DEFAULTS.hide,
     demoPdf: DEMO_PDF_DEFAULT,
   }
 }
@@ -424,12 +391,13 @@ function load() {
     }
     d.noticeForExperienced = saved.noticeForExperienced !== false
     d.entry = saved.entry === 'suggestion' ? 'suggestion' : 'cite'
-    if (isCollapseStyle(saved.collapseStyle)) d.collapseStyle = saved.collapseStyle
     // Saved before "expandOnFocus" became a change of its own.
     if (typeof saved.expandOnFocus === 'boolean' && !saved.design?.expandOnFocus)
       d.design.expandOnFocus.on = saved.expandOnFocus
     if (typeof saved.revealShow === 'string') d.revealShow = saved.revealShow.slice(0, 60)
     if (typeof saved.revealHide === 'string') d.revealHide = saved.revealHide.slice(0, 60)
+    if (typeof saved.moreShow === 'string') d.moreShow = saved.moreShow.slice(0, 60)
+    if (typeof saved.moreHide === 'string') d.moreHide = saved.moreHide.slice(0, 60)
     if (typeof saved.demoPdf === 'string') d.demoPdf = saved.demoPdf.slice(0, 500)
   } catch {
     /* storage unavailable */
@@ -443,9 +411,10 @@ export const local = reactive<Record<NoticeId, NoticeVersion[]>>(initial.local)
 export const settings = reactive({
   noticeForExperienced: initial.noticeForExperienced,
   entry: initial.entry,
-  collapseStyle: initial.collapseStyle,
   revealShow: initial.revealShow,
   revealHide: initial.revealHide,
+  moreShow: initial.moreShow,
+  moreHide: initial.moreHide,
   /** The demo PDF link (see demoPdf.ts). */
   demoPdf: initial.demoPdf,
   /** From a link with `show=<change>`: go to that change once the page is ready. */
@@ -466,9 +435,10 @@ watch(
           local,
           noticeForExperienced: settings.noticeForExperienced,
           entry: settings.entry,
-          collapseStyle: settings.collapseStyle,
           revealShow: settings.revealShow,
           revealHide: settings.revealHide,
+          moreShow: settings.moreShow,
+          moreHide: settings.moreHide,
           demoPdf: settings.demoPdf,
         }),
       )
@@ -484,18 +454,17 @@ export function versionOf(id: ChangeId): string | null {
   return design[id].on ? design[id].version : null
 }
 
-/** How field descriptions collapse; today: longer than 3 lines show 1, with a blue "More". */
-export function collapseRule(): {
-  over: number
-  show: number
-  style: CollapseStyle
-  onFocus: boolean
-} {
+/**
+ * How much of a field description shows ("collapseDesc"; today: longer than
+ * 3 lines show 1) and whether it opens on focus. How it opens is "revealStyle"
+ * (while that's off: today's blue "More").
+ */
+export function collapseRule(): { over: number; show: number; onFocus: boolean } {
   const onFocus = design.expandOnFocus.on
   const v = versionOf('collapseDesc')
-  if (v === null) return { over: 3, show: 1, style: 'more', onFocus }
+  if (v === null) return { over: 3, show: 1, onFocus }
   const n = Math.min(4, Math.max(0, parseInt(v, 10) || 0))
-  return { over: n, show: n, style: settings.collapseStyle, onFocus }
+  return { over: n, show: n, onFocus }
 }
 
 /** The shared way to open hidden descriptions, or null when each keeps its own. */
@@ -584,13 +553,16 @@ export function applyQuery(query: Record<string, unknown>) {
   // Links made before the list of changes: options=smart|all.
   if (q('options') === 'all') design.hideUnused.on = false
   if (q('options') === 'smart') design.hideUnused = { on: true, version: 'smart' }
-  const style = q('collapse-style')
-  if (isCollapseStyle(style)) settings.collapseStyle = style
+  // Links made when "hideTemplateDesc" had its own versions: any of them means on.
+  const tdesc = q('tdesc')
+  if (tdesc && tdesc !== 'off' && tdesc !== 'hidden') design.hideTemplateDesc.on = true
   // Links made before "expandOnFocus" was a change of its own: focus=0|1.
   if (q('focus') === '0') design.expandOnFocus.on = false
   if (q('focus') === '1') design.expandOnFocus.on = true
   if (q('reveal-show') !== undefined) settings.revealShow = q('reveal-show')!.slice(0, 60)
   if (q('reveal-hide') !== undefined) settings.revealHide = q('reveal-hide')!.slice(0, 60)
+  if (q('more-show') !== undefined) settings.moreShow = q('more-show')!.slice(0, 60)
+  if (q('more-hide') !== undefined) settings.moreHide = q('more-hide')!.slice(0, 60)
   if (q('demo-pdf') !== undefined) settings.demoPdf = q('demo-pdf')!.slice(0, 500)
   const show = q('show')
   if (show && CHANGES.some((c) => c.id === show)) settings.showOnLoad = show as ChangeId
@@ -621,11 +593,12 @@ export function prototypeLink(options: { test: boolean; show?: ChangeId | null }
       params.set(c.param, design[c.id].on ? design[c.id].version : c.offValue)
     }
   }
-  params.set('collapse-style', settings.collapseStyle)
   if (settings.revealShow !== REVEAL_LINK_DEFAULTS.show)
     params.set('reveal-show', settings.revealShow)
   if (settings.revealHide !== REVEAL_LINK_DEFAULTS.hide)
     params.set('reveal-hide', settings.revealHide)
+  if (settings.moreShow !== REVEAL_MORE_DEFAULTS.show) params.set('more-show', settings.moreShow)
+  if (settings.moreHide !== REVEAL_MORE_DEFAULTS.hide) params.set('more-hide', settings.moreHide)
   if (settings.demoPdf !== DEMO_PDF_DEFAULT) params.set('demo-pdf', settings.demoPdf)
   params.set('exp', settings.noticeForExperienced ? '1' : '0')
   if (settings.entry === 'suggestion') params.set('entry', 'suggestion')
@@ -689,6 +662,8 @@ export function loadSetup(setup: SavedSetup) {
   settings.entry = 'cite'
   settings.revealShow = REVEAL_LINK_DEFAULTS.show
   settings.revealHide = REVEAL_LINK_DEFAULTS.hide
+  settings.moreShow = REVEAL_MORE_DEFAULTS.show
+  settings.moreHide = REVEAL_MORE_DEFAULTS.hide
   applyQuery(Object.fromEntries(new URLSearchParams(setup.query)))
 }
 

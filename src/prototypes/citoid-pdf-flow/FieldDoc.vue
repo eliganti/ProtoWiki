@@ -35,22 +35,29 @@ const textEl = ref<HTMLElement | null>(null)
 const lines = ref(0)
 const lineHeight = ref(22)
 
-type Control = 'external' | 'link' | 'text' | 'more' | 'subtle' | 'icon'
+type Control = 'external' | 'link' | 'text' | 'more' | 'icon'
 
 const rule = computed(() => {
   const r = collapseRule()
   const reveal = revealStyle()
-  const show = props.show ?? r.show
+  let show = props.show ?? r.show
+  let over = props.over ?? r.over
   const onFocus = !props.ignoreFocus && r.onFocus
-  let control: Control =
+  // How it opens: "revealStyle", else today's blue "More".
+  const control: Control =
     reveal === 'info' || reveal === 'popover'
       ? 'external'
-      : reveal === 'link' || reveal === 'text' || reveal === 'more'
-        ? reveal
-        : r.style
-  // "Click the text" needs some text, or opening on focus.
-  if (control === 'text' && show === 0 && !onFocus) control = reveal ? 'link' : 'subtle'
-  return { over: props.over ?? r.over, show, onFocus, control }
+      : reveal === 'link'
+        ? 'link'
+        : reveal === 'text' || reveal === 'icon'
+          ? reveal
+          : 'more'
+  // "Click the text" needs something to click: at least the first line shows.
+  if (control === 'text') {
+    show = Math.max(show, 1)
+    over = Math.max(over, 1)
+  }
+  return { over, show, onFocus, control, unified: !!reveal }
 })
 
 const focusOpen = computed(() => rule.value.onFocus && !!props.focused)
@@ -68,6 +75,9 @@ const textFocusable = computed(() => clickText.value && !(rule.value.show === 0 
 const label = computed(() => {
   if (rule.value.control === 'link')
     return collapsed.value ? settings.revealShow : settings.revealHide
+  // "revealStyle" "More": its own words (default "More" / "Less"), also with 0 lines.
+  if (rule.value.control === 'more' && rule.value.unified)
+    return collapsed.value ? settings.moreShow : settings.moreHide
   if (rule.value.show === 0) return collapsed.value ? 'Show description' : 'Hide description'
   return collapsed.value ? 'More' : 'Less'
 })
@@ -142,18 +152,8 @@ onBeforeUnmount(() => {
       >…</span
     >
     <div v-if="showButton" class="field-doc__toggle">
-      <!-- Text link ("revealStyle" link): a button that looks like a link. -->
-      <button
-        v-if="rule.control === 'link'"
-        type="button"
-        class="field-doc__link"
-        :aria-expanded="!collapsed"
-        @click="emit('toggle')"
-      >
-        {{ label }}
-      </button>
       <CdxButton
-        v-else-if="rule.control === 'icon'"
+        v-if="rule.control === 'icon'"
         weight="quiet"
         size="small"
         class="field-doc__icon"
@@ -168,7 +168,7 @@ onBeforeUnmount(() => {
         weight="quiet"
         :action="rule.control === 'more' ? 'progressive' : 'default'"
         size="small"
-        :class="{ 'field-doc__subtle': rule.control === 'subtle' }"
+        :class="{ 'field-doc__subtle': rule.control === 'link' }"
         :aria-expanded="!collapsed"
         @click="emit('toggle')"
       >
@@ -228,7 +228,11 @@ onBeforeUnmount(() => {
   margin-inline: -6px;
 }
 
-/* Grey text: a quieter button, in the description's own colour and size. */
+/*
+ * "revealStyle" text link: a quiet button in the description's own colour and
+ * size, underlined to show it does something. Codex uses quiet buttons, not
+ * progressive links, for secondary actions.
+ */
 .field-doc__subtle.cdx-button {
   color: var(--color-subtle, #54595d);
   font-weight: var(--font-weight-normal, 400);
@@ -244,33 +248,6 @@ onBeforeUnmount(() => {
 
 .field-doc__icon :deep(.cdx-icon) {
   color: inherit;
-}
-
-/* Text link: Codex link colours on a button. */
-.field-doc__link {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 2px;
-  background: none;
-  color: var(--color-progressive, #36c);
-  font: inherit;
-  font-size: var(--font-size-small, 14px);
-  cursor: pointer;
-}
-
-.field-doc__link:hover {
-  color: var(--color-progressive--hover, #3056a9);
-  text-decoration: underline;
-}
-
-.field-doc__link:active {
-  color: var(--color-progressive--active, #233566);
-}
-
-.field-doc__link:focus-visible {
-  outline: 2px solid var(--border-color-progressive--focus, #36c);
-  outline-offset: 1px;
 }
 
 /* Click the text. */

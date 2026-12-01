@@ -154,6 +154,7 @@ Newest first.
 
 | Date | Decision |
 | --- | --- |
+| 2026-12-01 | How hidden descriptions open is set in one place for the template and the fields ("One way to show hidden descriptions"); "Hide template description" is only on or off, "Collapse descriptions" only sets the number of lines. Secondary controls such as "Show description" use quiet buttons, not progressive (blue) links. |
 | 2026-12-01 | A demo PDF link (and "demo.pdf") always gives Citoid's PDF result without asking Citoid; the eye buttons use it. Manual citation tools open the citation form, as in VE. |
 | 2026-12-01 | Every design change gets a "Show" (eye) button that takes the page to where it shows, and links can open there (`show=`). Hidden descriptions get one shared way to open (an (i) button, a text link with editable words, a popover, "More", or clicking the text) for the template and the fields; opening a field's description on focus is a change of its own. Set-ups can be saved under a name. |
 | 2026-11-30 | The reference form also gets a switchable reference preview (bottom of the options panel or of the form), rendered by the wiki with the citation template's own styles, so its error messages show as readers will see them. Collapsed descriptions get calmer button styles and open while their field is focused. |

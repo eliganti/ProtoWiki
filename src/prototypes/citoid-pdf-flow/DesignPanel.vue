@@ -43,7 +43,6 @@ import { useOpenArticle } from './openArticle'
 import { presenting, showChange } from './present'
 import {
   CHANGES,
-  COLLAPSE_STYLES,
   MESSAGE_TYPES,
   changeInfo,
   deleteSetup,
@@ -347,15 +346,11 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
                 Off. Choosing a version below switches it on.
               </p>
               <p
-                v-if="
-                  design.revealStyle.on && (c.id === 'hideTemplateDesc' || c.id === 'collapseDesc')
-                "
+                v-if="c.id === 'hideTemplateDesc' || c.id === 'collapseDesc'"
                 class="design-panel__note"
               >
-                While “{{ changeInfo('revealStyle').name }}” is on, it decides how
-                {{ c.id === 'hideTemplateDesc' ? 'the description opens' : 'descriptions open' }};
-                {{ c.id === 'hideTemplateDesc' ? 'the versions' : 'the button style' }} below
-                {{ c.id === 'hideTemplateDesc' ? "aren't" : "isn't" }} used.
+                How hidden text opens is set in “{{ changeInfo('revealStyle').name }}”, for the
+                template and the fields together.
               </p>
 
               <!-- Collapse descriptions: the number of lines, the button, opening on focus. -->
@@ -374,20 +369,6 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
                     0 to 4. Longer descriptions show this many lines and a button; with 0, only the
                     button.
                   </template>
-                </CdxField>
-                <CdxField is-fieldset>
-                  <template #label>Button style</template>
-                  <CdxRadio
-                    v-for="st in COLLAPSE_STYLES"
-                    :key="st.id"
-                    v-model="settings.collapseStyle"
-                    @update:model-value="switchOn('collapseDesc')"
-                    name="design-collapse-style"
-                    :input-value="st.id"
-                  >
-                    {{ st.name }}
-                    <template #description>{{ st.description }}</template>
-                  </CdxRadio>
                 </CdxField>
               </template>
 
@@ -486,6 +467,24 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
               <p v-else-if="c.versions.length === 1" class="design-panel__on">
                 <strong>On:</strong> {{ c.versions[0].description ?? c.versions[0].name }}
               </p>
+
+              <!-- "More": its words. -->
+              <template v-if="c.kind === 'reveal' && design[c.id].version === 'more'">
+                <CdxField>
+                  <template #label>Button text to show</template>
+                  <CdxTextInput
+                    v-model="settings.moreShow"
+                    @update:model-value="switchOn('revealStyle')"
+                  />
+                </CdxField>
+                <CdxField>
+                  <template #label>Button text to hide</template>
+                  <CdxTextInput
+                    v-model="settings.moreHide"
+                    @update:model-value="switchOn('revealStyle')"
+                  />
+                </CdxField>
+              </template>
 
               <!-- "Text link": its words. -->
               <template v-if="c.kind === 'reveal' && design[c.id].version === 'link'">
