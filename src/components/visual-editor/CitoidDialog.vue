@@ -75,6 +75,8 @@ const props = defineProps<{
   references: ExistingReference[]
   /** Reopen where it was (after the reference form opened from a result closes). */
   keepState?: boolean
+  /** Manual citation tools open the parent's citation form (as VE opens the template dialog). */
+  manualForm?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -82,6 +84,8 @@ const emit = defineEmits<{
   cancel: []
   /** A result's footer asked to edit it in the reference form before inserting. */
   editResult: [index: number, citation: CitationValue]
+  /** Manual: a citation tool was chosen; the parent opens its form for this template. */
+  manual: [template: string]
   /** Citoid is looking up (VE shows a placeholder reference at the cursor meanwhile). */
 }>()
 
@@ -188,7 +192,8 @@ async function create() {
   loading.value = true
   error.value = null
   try {
-    const items: CitoidItem[] = await lookupCitation(props.host, q, { pdfSupport: extensions.citoidPdfSupport })
+    const lookup = () => lookupCitation(props.host, q, { pdfSupport: extensions.citoidPdfSupport })
+    const items: CitoidItem[] = extensions.citoidLookup ? await extensions.citoidLookup(q, lookup) : await lookup()
     const rendered = await Promise.all(
       items.map(async (item) => {
         const template = templateFor(item)
@@ -277,6 +282,10 @@ function reuse(ref: ExistingReference) {
 
 // Manual
 async function openTemplateForm(tool: { name: string; label: string; template: string }) {
+  if (props.manualForm) {
+    emit('manual', tool.template)
+    return
+  }
   formTemplate.value = tool
   formValues.value = {}
   formFields.value = []

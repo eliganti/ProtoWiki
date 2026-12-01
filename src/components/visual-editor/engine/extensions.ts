@@ -7,6 +7,8 @@
  */
 import { inject, provide, type Component, type InjectionKey } from 'vue'
 
+import type { CitoidItem } from './citoid'
+
 /** A citation: the template it renders and its parameters, in order. */
 export interface CitationValue {
   template: string
@@ -30,6 +32,12 @@ export interface VeExtensions {
    * `source: ["pdf-mvp"]`.
    */
   citoidPdfSupport?: boolean
+  /**
+   * Answers a Citoid lookup instead of (or before) the service: return items
+   * for a query, or call `lookup()` for the real answer. For simulating what
+   * the service doesn't do yet, or demo links that must work when it's down.
+   */
+  citoidLookup?: (query: string, lookup: () => Promise<CitoidItem[]>) => Promise<CitoidItem[]>
   /**
    * Shown under each Citoid result. Props: `result` (`CitoidResultInfo`).
    * Emit `edit` to open the result in the reference form before inserting.

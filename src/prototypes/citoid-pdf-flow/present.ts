@@ -1,8 +1,9 @@
 /**
  * "Show" buttons in the design panel (and links with `show=<change>`): take
  * the prototype to a state where a change shows, the way a person gets there:
- * the cursor after the example sentence, Cite, an example PDF in "Add a
- * citation", then the reference form. Then it scrolls to the change and
+ * the cursor after the example sentence, Cite, the demo PDF link in "Add a
+ * citation" (answered by the prototype, so it works when Citoid is down; see
+ * demoPdf.ts), then the reference form. Then it scrolls to the change and
  * outlines it for a moment.
  *
  * It uses the page's own buttons (and PdfNotice to open the form, also when
@@ -12,10 +13,8 @@
 import { reactive } from 'vue'
 
 import { TARGET_TEXT } from './article'
+import { demoPdfLink } from './demoPdf'
 import type { ChangeId } from './state'
-
-/** The PDF looked up in "Add a citation"; Citoid's PDF support reads only its link. */
-export const EXAMPLE_PDF = 'https://www.waterstones.com/special/pdf/9781782116295.pdf'
 
 export const presenting = reactive({
   /** The change being shown. */
@@ -102,7 +101,7 @@ async function showCitoidResult() {
     cite.click()
   }
   const input = await waitFor(() => $('.citoid__lookup-input input') as HTMLInputElement | null)
-  input.value = EXAMPLE_PDF
+  input.value = demoPdfLink()
   input.dispatchEvent(new Event('input', { bubbles: true }))
   await wait(60)
   const lookup = $('.citoid__lookup')
@@ -168,8 +167,7 @@ function outline(el: HTMLElement | null) {
 }
 
 const MESSAGES: Record<string, string> = {
-  citoid:
-    '"Add a citation" couldn\'t look up the example PDF. Try again in a moment, or open the form by hand: Cite, paste a PDF link, Create.',
+  citoid: '"Add a citation" couldn\'t look up the demo PDF link. Reload the page and try again.',
   timeout:
     "Couldn't get there automatically. Open it by hand: Cite, paste a PDF link, Create, then the notice's button.",
 }

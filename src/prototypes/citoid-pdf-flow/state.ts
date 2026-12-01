@@ -10,13 +10,17 @@
  *   popup=off|<version>|custom (+ popup-text, popup-type, popup-button, popup-name)
  *   form=off|<version>|custom (+ form-text, form-type, form-name)
  * Other parameters: collapse-style=subtle|icon|text|more, reveal-show and
- * reveal-hide (the text link's words), exp=0|1, entry=suggestion|cite, test=1,
+ * reveal-hide (the text link's words), demo-pdf (the demo PDF link, see
+ * demoPdf.ts), exp=0|1, entry=suggestion|cite, test=1,
  * show=<change> (open the page where that change shows, see present.ts).
  *
  * To add a design change: add it to CHANGES and `defaults()` below (the panel
  * lists it), and read `design.<id>` where the change is drawn.
  */
 import { reactive, watch } from 'vue'
+
+/** The demo PDF link's default (see demoPdf.ts; kept here so the two files don't import each other). */
+export const DEMO_PDF_DEFAULT = 'https://www.waterstones.com/special/pdf/9781782116295.pdf'
 
 export type MessageType = 'notice' | 'warning' | 'error'
 export const MESSAGE_TYPES: { value: MessageType; label: string }[] = [
@@ -391,6 +395,7 @@ function defaults() {
     collapseStyle: 'subtle' as CollapseStyle,
     revealShow: REVEAL_LINK_DEFAULTS.show,
     revealHide: REVEAL_LINK_DEFAULTS.hide,
+    demoPdf: DEMO_PDF_DEFAULT,
   }
 }
 
@@ -425,6 +430,7 @@ function load() {
       d.design.expandOnFocus.on = saved.expandOnFocus
     if (typeof saved.revealShow === 'string') d.revealShow = saved.revealShow.slice(0, 60)
     if (typeof saved.revealHide === 'string') d.revealHide = saved.revealHide.slice(0, 60)
+    if (typeof saved.demoPdf === 'string') d.demoPdf = saved.demoPdf.slice(0, 500)
   } catch {
     /* storage unavailable */
   }
@@ -440,6 +446,8 @@ export const settings = reactive({
   collapseStyle: initial.collapseStyle,
   revealShow: initial.revealShow,
   revealHide: initial.revealHide,
+  /** The demo PDF link (see demoPdf.ts). */
+  demoPdf: initial.demoPdf,
   /** From a link with `show=<change>`: go to that change once the page is ready. */
   showOnLoad: null as ChangeId | null,
   /** Opened from a test link: no design panel, no settings. */
@@ -461,6 +469,7 @@ watch(
           collapseStyle: settings.collapseStyle,
           revealShow: settings.revealShow,
           revealHide: settings.revealHide,
+          demoPdf: settings.demoPdf,
         }),
       )
     } catch {
@@ -582,6 +591,7 @@ export function applyQuery(query: Record<string, unknown>) {
   if (q('focus') === '1') design.expandOnFocus.on = true
   if (q('reveal-show') !== undefined) settings.revealShow = q('reveal-show')!.slice(0, 60)
   if (q('reveal-hide') !== undefined) settings.revealHide = q('reveal-hide')!.slice(0, 60)
+  if (q('demo-pdf') !== undefined) settings.demoPdf = q('demo-pdf')!.slice(0, 500)
   const show = q('show')
   if (show && CHANGES.some((c) => c.id === show)) settings.showOnLoad = show as ChangeId
   if (q('exp') === '0') settings.noticeForExperienced = false
@@ -616,6 +626,7 @@ export function prototypeLink(options: { test: boolean; show?: ChangeId | null }
     params.set('reveal-show', settings.revealShow)
   if (settings.revealHide !== REVEAL_LINK_DEFAULTS.hide)
     params.set('reveal-hide', settings.revealHide)
+  if (settings.demoPdf !== DEMO_PDF_DEFAULT) params.set('demo-pdf', settings.demoPdf)
   params.set('exp', settings.noticeForExperienced ? '1' : '0')
   if (settings.entry === 'suggestion') params.set('entry', 'suggestion')
   if (options.test) params.set('test', '1')

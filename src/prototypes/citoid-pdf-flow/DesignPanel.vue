@@ -36,6 +36,7 @@ import {
   cdxIconTrash,
 } from '@wikimedia/codex-icons'
 
+import { DEMO_CODE, DEMO_PDF_DEFAULT } from './demoPdf'
 import { presenting, showChange } from './present'
 import {
   CHANGES,
@@ -472,6 +473,18 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
           <CdxButton @click="setAll(true)">All on</CdxButton>
           <CdxButton @click="setAll(false)">All off</CdxButton>
         </div>
+
+        <section class="design-panel__section">
+          <CdxField>
+            <template #label>Demo PDF link</template>
+            <CdxTextInput v-model="settings.demoPdf" :placeholder="DEMO_PDF_DEFAULT" />
+            <template #help-text>
+              This link, or typing “{{ DEMO_CODE }}”, always gives Citoid's PDF result without
+              asking Citoid, so the PDF flow works when Citoid is down or refuses a link. The eye
+              buttons use it. Other links go to the real Citoid.
+            </template>
+          </CdxField>
+        </section>
 
         <section class="design-panel__section">
           <CdxField is-fieldset>

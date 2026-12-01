@@ -39,11 +39,17 @@ import { ARTICLE_TITLE, articleHtml } from './article'
 import DesignPanel from './DesignPanel.vue'
 import PdfNotice from './PdfNotice.vue'
 import ReferenceForm from './ReferenceForm.vue'
+import { demoPdfFor, demoPdfLookup } from './demoPdf'
 import { showChange } from './present'
 import { applyQuery, settings } from './state'
 
 provideVeExtensions({
   citoidPdfSupport: true,
+  // The demo PDF link is answered here; every other lookup goes to Citoid.
+  citoidLookup: (query, lookup) => {
+    const demo = demoPdfFor(query)
+    return demo ? demoPdfLookup(demo) : lookup()
+  },
   citoidResultFooter: PdfNotice,
   referenceForm: ReferenceForm,
 })

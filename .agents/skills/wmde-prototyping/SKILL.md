@@ -49,6 +49,10 @@ Wikipedia, without another prototype's ideas built in.
   testwiki uses (`CitoidPDFSupport` in the Citoid extension).
 - **Simulate only what doesn't exist yet,** and make that visible to the team,
   for example in the prototype's settings panel.
+- **Demo links:** a prototype may answer one clearly named demo link itself
+  (through `citoidLookup`), so a flow can be shown when the service is down or
+  refuses a link. Every other input goes to the real service. Example: the
+  "Demo PDF link" (and the code "demo.pdf") in `citoid-pdf-flow`.
 - **Data for tests:** use fixed article data for user tests, so every
   participant sees the same and API rate limits can't break a session. Live
   articles (`?title=`) are fine for exploring.
@@ -134,7 +138,8 @@ Checked in VisualEditor's code on 30 November 2026 (`ve.ui.MWParameterPage`,
 | Visual Editor: inserted citations keep their template and values (`data-ve-citation`); clicking a reference shows its context popup with "Edit", which opens a citation form with "Apply changes" (`engine/actions.ts`, `VeEditor.vue`, new `ReferenceFormDialog.vue`) | Fix: inserted references couldn't be edited | To offer |
 | Citoid: VE's pending look while looking up (moving stripes on the head and field) instead of a progress bar, and a `[…]` placeholder at the cursor while "Add a citation" is open (`CitoidDialog.vue`, `VeEditor.vue`) | Fix: matches what VE shows | To offer |
 | Citation previews (Citoid result, reference context popup) use the article's `mw-parser-output` styles, so links to PDFs get their icon (`CitoidDialog.vue`, `VeEditor.vue`) | Fix: the PDF icon was missing | To offer |
-| Extension points for prototypes: `provideVeExtensions` with `citoidPdfSupport`, `citoidResultFooter` and `referenceForm` (new `engine/extensions.ts`, `CitoidDialog.vue`, `VeEditor.vue`, `engine/citoid.ts`) | Generic hooks, so proposals stay in their folder | To offer |
+| Extension points for prototypes: `provideVeExtensions` with `citoidPdfSupport`, `citoidLookup`, `citoidResultFooter` and `referenceForm` (new `engine/extensions.ts`, `CitoidDialog.vue`, `VeEditor.vue`, `engine/citoid.ts`) | Generic hooks, so proposals stay in their folder (`citoidLookup` lets a prototype answer demo links when Citoid is down) | To offer |
+| "Add a citation" → Manual → a citation tool (Website, Book, …) opens the citation form for that template, empty; cancelling it leaves "Add a citation", inserting puts the reference at the cursor (`CitoidDialog.vue`, `VeEditor.vue`) | Fix: in VE these open the template's citation dialog; ProtoWiki showed a small form inside the popup | To offer |
 | `ArticleLive`: `html` prop to show fixed article HTML instead of fetching it | Generic hook for fixed test data | To offer |
 
 Known gaps in the editor, not fixed yet: a new reference gets the next free number instead of
@@ -147,6 +152,7 @@ Newest first.
 
 | Date | Decision |
 | --- | --- |
+| 2026-12-01 | A demo PDF link (and "demo.pdf") always gives Citoid's PDF result without asking Citoid; the eye buttons use it. Manual citation tools open the citation form, as in VE. |
 | 2026-12-01 | Every design change gets a "Show" (eye) button that takes the page to where it shows, and links can open there (`show=`). Hidden descriptions get one shared way to open (an (i) button, a text link with editable words, a popover, "More", or clicking the text) for the template and the fields; opening a field's description on focus is a change of its own. Set-ups can be saved under a name. |
 | 2026-11-30 | The reference form also gets a switchable reference preview (bottom of the options panel or of the form), rendered by the wiki with the citation template's own styles, so its error messages show as readers will see them. Collapsed descriptions get calmer button styles and open while their field is focused. |
 | 2026-11-30 | The reference form's proposals are separate switches: options panel side, hiding unused options, marking required fields ("(required)", or the Codex "(optional)"), descriptions below fields, hiding the template description, collapsing descriptions after 0–4 lines, the search field. |

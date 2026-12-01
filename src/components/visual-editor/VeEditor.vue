@@ -1504,6 +1504,8 @@ const refForm = ref<{
   el?: HTMLElement
   /** Insert: the Citoid result it came from. */
   resultIndex?: number
+  /** Insert: opened from "Manual" (cancelling it leaves "Add a citation", as in VE). */
+  manual?: boolean
 } | null>(null)
 const refFormComponent = computed(() => extensions.referenceForm ?? ReferenceFormDialog)
 
@@ -1517,6 +1519,12 @@ function editReference() {
 function onCitoidEditResult(index: number, citation: CitationValue) {
   citoidSuspended.value = true
   refForm.value = { mode: 'insert', citation, resultIndex: index }
+}
+
+/** "Manual" → a citation tool: VE opens the template's citation dialog, empty. */
+function onCitoidManual(template: string) {
+  citoidSuspended.value = true
+  refForm.value = { mode: 'insert', citation: { template, params: [] }, manual: true }
 }
 
 async function onRefFormSubmit(citation: CitationValue) {
@@ -1538,6 +1546,10 @@ async function onRefFormSubmit(citation: CitationValue) {
 function onRefFormCancel(citation?: CitationValue) {
   const form = refForm.value
   refForm.value = null
+  if (form?.mode === 'insert' && form.manual) {
+    closeCitoid()
+    return
+  }
   if (form?.mode === 'insert') {
     if (citation && form.resultIndex !== undefined) void citoidDialogRef.value?.updateResult(form.resultIndex, citation)
     citoidResume.value = true
@@ -1990,6 +2002,8 @@ const titleFor = (f: Finding) =>
       @insert="onCitationInsert"
       @cancel="closeCitoid"
       @edit-result="onCitoidEditResult"
+      manual-form
+      @manual="onCitoidManual"
     />
 
     <CdxPopover
