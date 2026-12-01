@@ -1,3 +1,10 @@
+> [!IMPORTANT]
+> **WMDE copy.** This is the WMDE design team's copy of [wikimedia/ProtoWiki](https://github.com/wikimedia/ProtoWiki). The team's rules for prototyping here are in [`wmde-prototyping`](.agents/skills/wmde-prototyping/SKILL.md).
+>
+> **Our prototypes** (all of them are also in the [gallery](https://elinewmde.github.io/ProtoWiki/)):
+>
+> - [Citoid PDF flow](https://elinewmde.github.io/ProtoWiki/citoid-pdf-flow) ([code](src/prototypes/citoid-pdf-flow/))
+
 > [!NOTE]
 > This is an experimental project that's used internally at Wikimedia to create prototypes for research, testing, exploration, thought experiments, and fun. You are welcome to explore it and try it out too.
 

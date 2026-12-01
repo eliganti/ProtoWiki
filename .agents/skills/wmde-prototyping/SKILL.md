@@ -137,6 +137,7 @@ Checked in VisualEditor's code on 30 November 2026 (`ve.ui.MWParameterPage`,
 | Change | Why | Upstream |
 | --- | --- | --- |
 | `AGENTS.md`: "WMDE copy" section pointing to this skill | So every agent reads these rules | Not for upstream (WMDE-specific) |
+| `README.md`: "WMDE copy" note at the top, linking to the team's rules and live prototypes | So people find the prototypes from the repository's page | Not for upstream (WMDE-specific) |
 | Visual Editor: the toolbar's Cite button (and Cite in the mobile "+" menu) opens "Add a citation" at the cursor, remembering the cursor when focus moves to the toolbar (`VeToolbar.vue`, `VeEditor.vue`) | Fix: it did nothing, then opened at the start of the article; in VE it opens Citoid where the cursor is | To offer |
 | Citoid looks like VE's inspector: close button on the left, centred bold title, Insert filling a head of about 43px with no gap above the framed tabs; an arrow open towards the popup; regular-weight label in the small text size; the field joined to "Create" and focused on open (`CitoidDialog.vue`) | Fix: it looked unlike VE | To offer |
 | Context popups (Citoid, reference context) are placed like VE's: centred under the cursor or reference, kept inside the text column (about 20px past it) with the arrow staying on the anchor, never flipped above; the page scrolls so the whole popup is visible (new `useContextPopupPosition.ts`, `CitoidDialog.vue`, `VeEditor.vue`) | Fix: Codex flipped them above and kept them only inside the window | To offer |
