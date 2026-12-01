@@ -63,6 +63,8 @@ const emit = defineEmits<{
   publish: []
   back: []
   textStyle: [command: string]
+  /** Cite: open "Add a citation" at the cursor. */
+  cite: []
 }>()
 
 const toggleModel = computed({
@@ -161,6 +163,11 @@ const addItems = computed(() => [
   ...(!showCite.value ? [{ value: 'cite', label: 'Cite', icon: cdxIconQuotes }] : []),
 ])
 
+function onAddItem(value: string) {
+  openMenu.value = null
+  if (value === 'cite') emit('cite')
+}
+
 function applyTextStyle(command: string) {
   emit('textStyle', command)
   openMenu.value = null
@@ -243,7 +250,7 @@ onBeforeUnmount(() => {
       <button class="ve-toolbar__btn ve-toolbar__btn--icon" aria-label="Link">
         <CdxIcon :icon="cdxIconLink" />
       </button>
-      <button class="ve-toolbar__btn">
+      <button class="ve-toolbar__btn" @click="emit('cite')">
         <CdxIcon :icon="cdxIconQuotes" />
         <span>Cite</span>
       </button>
@@ -353,7 +360,7 @@ onBeforeUnmount(() => {
       <button v-if="showLink" class="ve-toolbar__btn ve-toolbar__btn--fill" aria-label="Link">
         <CdxIcon :icon="cdxIconLink" />
       </button>
-      <button v-if="showCite" class="ve-toolbar__btn ve-toolbar__btn--fill" aria-label="Cite">
+      <button v-if="showCite" class="ve-toolbar__btn ve-toolbar__btn--fill" aria-label="Cite" @click="emit('cite')">
         <CdxIcon :icon="cdxIconQuotes" />
       </button>
       <div v-if="showAdd" class="ve-toolbar__menu-wrap ve-toolbar__btn--fill">
@@ -367,7 +374,7 @@ onBeforeUnmount(() => {
         </button>
         <div v-if="openMenu === 'add'" class="ve-toolbar__menu" role="menu">
           <template v-for="(item, i) in addItems" :key="i">
-            <button class="ve-toolbar__menu-item" role="menuitem" @click="openMenu = null">
+            <button class="ve-toolbar__menu-item" role="menuitem" @click="onAddItem(item.value)">
               <CdxIcon :icon="item.icon" />
               <span>{{ item.label }}</span>
             </button>

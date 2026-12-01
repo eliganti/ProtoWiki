@@ -6,6 +6,14 @@
  */
 import type { Finding } from './checks'
 import { transclusionAboutGroup } from './dom'
+import { NEW_REFERENCE_CLASS, noteForLabel } from './references'
+
+let newReferences = 0
+/** A unique id for a new reference's marker and list entry (its number changes as references move). */
+function newReferenceId(): string {
+  newReferences += 1
+  return `protowiki-${Date.now().toString(36)}${newReferences.toString(36)}`
+}
 
 function unwrap(el: Element) {
   const parent = el.parentNode
@@ -24,18 +32,32 @@ function nextReferenceNumber(root: Element): number {
   return max + 1
 }
 
-/** A Parsoid-shaped reference marker, as VE inserts for a new `<ref>`. */
-export function createReferenceMarker(root: Element, source: string, reuseLabel?: string): HTMLElement {
+/**
+ * A Parsoid-shaped reference marker, as VE inserts for a new `<ref>`. With
+ * `citation`, the template and its values are kept on the marker
+ * (`data-ve-citation`), so the reference can be edited later. A re-used
+ * reference (`reuseLabel`, e.g. "[3]") points to that reference's note. Call
+ * `renumberReferences` afterwards: it sets the number and the list entry.
+ */
+export function createReferenceMarker(
+  root: Element,
+  source: string,
+  reuseLabel?: string,
+  citation?: { template: string; params: [string, string][] },
+): HTMLElement {
   const doc = root.ownerDocument
-  const reused = reuseLabel ? Number(reuseLabel.replace(/[^\d]/g, '')) : 0
-  const n = reused || nextReferenceNumber(root)
+  const reusedNote = reuseLabel ? noteForLabel(root, reuseLabel) : null
+  const id = newReferenceId()
+  const n = reuseLabel ? Number(reuseLabel.replace(/[^\d]/g, '')) || 0 : nextReferenceNumber(root)
   const sup = doc.createElement('sup')
-  sup.className = 'mw-ref reference protowiki-ve-new-ref'
+  sup.className = `mw-ref reference ${NEW_REFERENCE_CLASS}`
+  sup.id = `cite_ref-${id}`
   sup.setAttribute('typeof', 'mw:Extension/ref')
   sup.setAttribute('data-mw', JSON.stringify({ name: 'ref', body: { html: source } }))
+  if (citation) sup.setAttribute('data-ve-citation', JSON.stringify(citation))
   sup.setAttribute('contenteditable', 'false')
   const a = doc.createElement('a')
-  a.setAttribute('href', `#cite_note-protowiki-${n}`)
+  a.setAttribute('href', `#${reusedNote ?? `cite_note-${id}`}`)
   const plain = doc.createElement('div')
   plain.innerHTML = source
   a.title = (plain.textContent ?? '').trim()
@@ -47,15 +69,56 @@ export function createReferenceMarker(root: Element, source: string, reuseLabel?
   return sup
 }
 
+type CitationData = { template: string; params: [string, string][] }
+
 /** "Add citation": a new reference at the end of the paragraph (`beforePunctuation: false`). */
-export function addCitationToParagraph(root: Element, paragraph: Element, source: string, reuseLabel?: string) {
+export function addCitationToParagraph(
+  root: Element,
+  paragraph: Element,
+  source: string,
+  reuseLabel?: string,
+  citation?: CitationData,
+): HTMLElement {
   paragraph.querySelectorAll('.ve-caret-anchor').forEach((el) => el.remove())
-  paragraph.appendChild(createReferenceMarker(root, source, reuseLabel))
+  const marker = createReferenceMarker(root, source, reuseLabel, citation)
+  paragraph.appendChild(marker)
+  return marker
+}
+
+/** Cite from the toolbar: a new reference where the cursor was (`anchor`, a placeholder). */
+export function addCitationAt(
+  root: Element,
+  anchor: Element,
+  source: string,
+  reuseLabel?: string,
+  citation?: CitationData,
+): HTMLElement {
+  const marker = createReferenceMarker(root, source, reuseLabel, citation)
+  anchor.replaceWith(marker)
+  return marker
+}
+
+/** Edit an inserted reference: new body and values; the marker and its number stay. */
+export function updateCitation(ref: Element, source: string, citation: CitationData) {
+  setReferenceBody(ref, source)
+  ref.setAttribute('data-ve-citation', JSON.stringify(citation))
+  const a = ref.querySelector('a')
+  if (a) {
+    const plain = ref.ownerDocument.createElement('div')
+    plain.innerHTML = source
+    a.title = (plain.textContent ?? '').trim()
+  }
 }
 
 /** Citation needed → replace the template with a reference (Citoid `replace: true`). */
-export function replaceWithCitation(root: Element, template: Element, source: string, reuseLabel?: string) {
-  const marker = createReferenceMarker(root, source, reuseLabel)
+export function replaceWithCitation(
+  root: Element,
+  template: Element,
+  source: string,
+  reuseLabel?: string,
+  citation?: CitationData,
+) {
+  const marker = createReferenceMarker(root, source, reuseLabel, citation)
   const group = transclusionAboutGroup(root, template)
   if (group.length <= 1) {
     template.replaceWith(marker)

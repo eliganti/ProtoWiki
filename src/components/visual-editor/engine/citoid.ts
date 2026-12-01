@@ -4,6 +4,8 @@
  * (simplified to the commonly filled fields). Previews are rendered with
  * `action=parse`, like VE's `MWPreviewElement`.
  */
+import type { Icon } from '@wikimedia/codex-icons'
+import { cdxIconBook, cdxIconBrowser, cdxIconJournal, cdxIconNewspaper, cdxIconReference } from '@wikimedia/codex-icons'
 import { wikimediaApiFetchHeaders } from '@/config'
 
 export interface CitoidItem {
@@ -42,11 +44,20 @@ export class CitoidError extends Error {
   }
 }
 
-export async function lookupCitation(host: string, query: string): Promise<CitoidItem[]> {
+/**
+ * `pdfSupport` mirrors Citoid's `citoidPDFSupport` setting (testwiki): the
+ * service then answers PDF links with a result whose `source` is `["pdf-mvp"]`.
+ */
+export async function lookupCitation(
+  host: string,
+  query: string,
+  options: { pdfSupport?: boolean } = {},
+): Promise<CitoidItem[]> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 30000)
+  const extra = options.pdfSupport ? '?pdf-support=true' : ''
   try {
-    const res = await fetch(`https://${host}/api/rest_v1/data/citation/mediawiki/${encodeURIComponent(query.trim())}`, {
+    const res = await fetch(`https://${host}/api/rest_v1/data/citation/mediawiki/${encodeURIComponent(query.trim())}${extra}`, {
       signal: controller.signal,
       headers: { 'Accept-Language': 'en', ...wikimediaApiFetchHeaders('visual-editor-template-citoid') },
     })
@@ -99,6 +110,20 @@ export const CITE_TOOLS = [
 
 export function toolFor(template: string) {
   return CITE_TOOLS.find((t) => t.template === template) ?? null
+}
+
+const TOOL_ICONS: Record<string, Icon> = {
+  'Cite web': cdxIconBrowser,
+  'Cite book': cdxIconBook,
+  'Cite news': cdxIconNewspaper,
+  'Cite journal': cdxIconJournal,
+}
+
+/** Label and icon VE shows for a citation (reference context, dialog title); a plain reference otherwise. */
+export function citationToolFor(template: string): { label: string; icon: Icon } {
+  const tool = toolFor(template)
+  if (tool) return { label: tool.label, icon: TOOL_ICONS[tool.template] ?? cdxIconBrowser }
+  return { label: template || 'Reference', icon: template ? cdxIconBrowser : cdxIconReference }
 }
 
 const first = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v)

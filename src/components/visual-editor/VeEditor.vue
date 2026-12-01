@@ -11,7 +11,7 @@
  * - Publish runs the pre-save "Before publishing" step with checks only.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
-import { CdxButton, CdxDialog, CdxIcon, CdxToast } from '@wikimedia/codex'
+import { CdxButton, CdxDialog, CdxIcon, CdxPopover, CdxToast } from '@wikimedia/codex'
 import {
   cdxIconAlert,
   cdxIconArrowDown,
@@ -25,6 +25,11 @@ import {
 
 import FindingBody from './FindingBody.vue'
 import CitoidDialog, { type CitationInsert, type ExistingReference } from './CitoidDialog.vue'
+import ReferenceFormDialog from './ReferenceFormDialog.vue'
+import { useContextPopupPosition } from './useContextPopupPosition'
+import { referenceNumbers, renumberReferences } from './engine/references'
+import { citationOf, useVeExtensions, type CitationValue } from './engine/extensions'
+import { citationToolFor, citationWikitext, renderWikitext } from './engine/citoid'
 import PublishDialog, { type DiffBlock } from './PublishDialog.vue'
 import VeDialogs, { type VeDialogKind } from './VeDialogs.vue'
 import { useConfig } from '@/composables/useConfig'
@@ -674,6 +679,13 @@ function area(f: Finding): number {
 
 function onSurfaceClick(e: MouseEvent) {
   if (review.value) return
+  const refEl = (e.target as Element).closest?.('sup.mw-ref') as HTMLElement | null
+  if (refEl && surfaceRef.value?.contains(refEl)) {
+    e.preventDefault()
+    openRefContext(refEl)
+    return
+  }
+  if (refContext.value) closeRefContext()
   const hit = findingAtPoint(e.clientX, e.clientY, e.target)
   if ((e.target as Element).closest('a')) e.preventDefault()
   if (hit) {
@@ -696,9 +708,19 @@ function onSurfaceMove(e: MouseEvent) {
 let lastBlock: Element | null = null
 const pageInfo = computed(() => ({ lang: props.page.lang, title: props.page.title }))
 
+/** Reference numbers and the list follow every change (typing can delete a marker). */
+let renumberFrame = 0
+function scheduleRenumber() {
+  cancelAnimationFrame(renumberFrame)
+  renumberFrame = requestAnimationFrame(() => {
+    if (surfaceRef.value) renumberReferences(surfaceRef.value)
+  })
+}
+
 function onInput() {
   hasChanges.value = true
   canRedo.value = false
+  scheduleRenumber()
   const block = blockOf(window.getSelection()?.anchorNode ?? null)
   if (block) {
     modifiedBlocks.add(block)
@@ -741,6 +763,7 @@ function runAddReferenceMidEdit() {
 function onSelectionChange() {
   const sel = window.getSelection()
   if (!sel?.anchorNode || !surfaceRef.value?.contains(sel.anchorNode)) return
+  rememberCursor()
   const block = blockOf(sel.anchorNode)
   if (lastBlock && block !== lastBlock && modifiedBlocks.has(lastBlock)) {
     const left = lastBlock
@@ -817,10 +840,12 @@ function onCopy(e: ClipboardEvent) {
 function undo() {
   document.execCommand('undo')
   canRedo.value = true
+  scheduleRenumber()
   scheduleLayout()
 }
 function redo() {
   document.execCommand('redo')
+  scheduleRenumber()
   scheduleLayout()
 }
 function textStyle(command: string) {
@@ -840,6 +865,7 @@ const dialog = ref<{
 function complete(f: Finding, message?: string) {
   status.set(f.id, 'done')
   hasChanges.value = true
+  scheduleRenumber()
   if (review.value) {
     scheduleLayout()
     return
@@ -1297,20 +1323,102 @@ function onSaved(_summary: string, options: { watchPage: boolean }) {
 
 // ── Citoid ───────────────────────────────────────────────────────────────────
 
-const citoid = ref<{ finding: Finding; anchor: HTMLElement | null; replace: boolean; query?: string } | null>(null)
+/** `finding: null` = opened from the toolbar's Cite button, at the cursor. */
+const citoid = ref<{ finding: Finding | null; anchor: HTMLElement | null; replace: boolean; query?: string } | null>(null)
+/** The popup points at the visible `[…]` placeholder (its box sits higher than the wrapper around it). */
+const citoidPopupAnchor = computed(() => {
+  const a = citoid.value?.anchor ?? null
+  return a?.querySelector<HTMLElement>(':scope > .ve-ref-pending') ?? a
+})
 let caretAnchor: HTMLElement | null = null
+const extensions = useVeExtensions()
+const citoidDialogRef = ref<InstanceType<typeof CitoidDialog> | null>(null)
+/** The reference form (opened from a Citoid result) hides Citoid until it closes. */
+const citoidSuspended = ref(false)
+const citoidResume = ref(false)
+const citoidOpen = computed(() => !!citoid.value && !citoidSuspended.value)
+
+/** Where Citoid opens; while it's open, VE shows a placeholder reference `[…]` there. */
+function newCaretAnchor(): HTMLElement {
+  const el = document.createElement('span')
+  el.className = 've-caret-anchor'
+  el.setAttribute('data-ve-ui', '')
+  el.setAttribute('contenteditable', 'false')
+  el.innerHTML = '<sup class="ve-ref-pending">[…]</sup>'
+  return el
+}
+
+/** The last place the cursor was in the article (kept while focus moves to the toolbar or elsewhere). */
+let lastCursor: Range | null = null
+
+/** A collapsed range in the article that can take a new reference, or null. */
+function usableRange(range: Range): Range | null {
+  const root = surfaceRef.value
+  if (!root || !root.contains(range.startContainer)) return null
+  const r = range.cloneRange()
+  r.collapse(false)
+  const node = r.startContainer
+  const el = node.nodeType === 1 ? (node as Element) : node.parentElement
+  // Inside a reference or template: put it right after that element.
+  const opaque = el?.closest('[contenteditable="false"]')
+  if (opaque && opaque !== root && root.contains(opaque)) {
+    if (!blockOf(opaque)) return null
+    r.setStartAfter(opaque)
+    r.collapse(true)
+    return r
+  }
+  return blockOf(node) ? r : null
+}
+
+function rememberCursor() {
+  const sel = window.getSelection()
+  if (!sel?.rangeCount) return
+  const r = usableRange(sel.getRangeAt(0))
+  if (r) lastCursor = r
+}
+
+/** Where a new reference goes: the cursor (or where it last was), else VE's initial selection, the start of the first paragraph. */
+function cursorRange(): Range | null {
+  const root = surfaceRef.value
+  if (!root) return null
+  const sel = window.getSelection()
+  if (sel?.rangeCount) {
+    const r = usableRange(sel.getRangeAt(0))
+    if (r) return r
+  }
+  if (lastCursor && root.contains(lastCursor.startContainer)) {
+    const r = usableRange(lastCursor)
+    if (r) return r
+  }
+  const first = Array.from(root.querySelectorAll('p')).find((p) => !p.closest('[contenteditable="false"]') && p.textContent?.trim())
+  if (!first) return null
+  const range = document.createRange()
+  range.setStart(first, 0)
+  range.collapse(true)
+  return range
+}
+
+/** Toolbar Cite: "Add a citation" at the cursor (`ve.ui.CitoidInspector`). */
+function openCitoidAtCursor() {
+  if (citoid.value || review.value) return
+  const range = cursorRange()
+  if (!range) return
+  closeRefContext()
+  caretAnchor = newCaretAnchor()
+  range.insertNode(caretAnchor)
+  if (isMobile.value) closeSheet()
+  citoid.value = { finding: null, anchor: caretAnchor, replace: false }
+}
 
 function openCitoid(f: Finding, options: { replace?: boolean; query?: string } = {}) {
   let anchor: HTMLElement | null = (f.element as HTMLElement | undefined) ?? null
   if (!anchor && f.data?.paragraph) {
     // Production collapses the cursor to the paragraph end and opens Citoid there.
-    caretAnchor = document.createElement('span')
-    caretAnchor.className = 've-caret-anchor'
-    caretAnchor.setAttribute('data-ve-ui', '')
-    caretAnchor.setAttribute('contenteditable', 'false')
+    caretAnchor = newCaretAnchor()
     ;(f.data.paragraph as Element).appendChild(caretAnchor)
     anchor = caretAnchor
   }
+  closeRefContext()
   if (isMobile.value) closeSheet()
   citoid.value = { finding: f, anchor, replace: !!options.replace, query: options.query }
 }
@@ -1319,22 +1427,27 @@ function closeCitoid() {
   caretAnchor?.remove()
   caretAnchor = null
   citoid.value = null
+  citoidSuspended.value = false
+  citoidResume.value = false
 }
 
 const existingReferences = computed<ExistingReference[]>(() => {
   void citoid.value
   const list: ExistingReference[] = []
-  surfaceRef.value
-    ?.querySelectorAll('ol.mw-references > li, ol.references > li')
-    .forEach((li, i) => {
-      const text = li.querySelector('.mw-reference-text, .reference-text')
-      if (!text) return
-      const labelMatch = li.id.match(/^cite_note-(\d+)$/)
-      list.push({
-        label: labelMatch ? `[${labelMatch[1]}]` : `[${i + 1}]`,
-        html: text.innerHTML,
-      })
+  const root = surfaceRef.value
+  if (!root) return list
+  // Labels are the references' current numbers (they change as references are added).
+  const numbers = referenceNumbers(root)
+  root.querySelectorAll('ol.mw-references > li, ol.references > li').forEach((li, i) => {
+    const text = li.querySelector('.mw-reference-text, .reference-text')
+    if (!text) return
+    const n = numbers.get(li.id)
+    const labelMatch = li.id.match(/^cite_note-(\d+)$/)
+    list.push({
+      label: n ? `[${n}]` : labelMatch ? `[${labelMatch[1]}]` : `[${i + 1}]`,
+      html: text.innerHTML,
     })
+  })
   return list
 })
 
@@ -1343,15 +1456,127 @@ function onCitationInsert(value: CitationInsert) {
   if (!c) return
   const root = surfaceRef.value!
   const f = c.finding
+  if (!f) {
+    // Toolbar Cite: the reference goes where the cursor was, and its context opens (as in VE).
+    const anchor = caretAnchor
+    caretAnchor = null
+    closeCitoid()
+    if (!anchor?.isConnected) return
+    const marker = fix.addCitationAt(root, anchor, value.html, value.reuseLabel, value.citation)
+    renumberReferences(root)
+    const block = blockOf(marker)
+    if (block) modifiedBlocks.add(block)
+    hasChanges.value = true
+    canRedo.value = false
+    nextTick(() => openRefContext(marker))
+    return
+  }
   closeCitoid()
-  if (f.type === 'citationNeeded') fix.replaceWithCitation(root, f.element!, value.html, value.reuseLabel)
+  if (f.type === 'citationNeeded') fix.replaceWithCitation(root, f.element!, value.html, value.reuseLabel, value.citation)
   else if (f.type === 'convertReference') fix.setReferenceBody(f.element!, value.html)
-  else fix.addCitationToParagraph(root, f.data!.paragraph, value.html, value.reuseLabel)
+  else fix.addCitationToParagraph(root, f.data!.paragraph, value.html, value.reuseLabel, value.citation)
+  renumberReferences(root)
   if (review.value) {
     reviewResolved(f)
     return
   }
   complete(f)
+}
+
+// ── Reference context and form (edit a reference, or a Citoid result before inserting) ──
+
+const refContext = ref<{ el: HTMLElement; citation: CitationValue | null; html: string } | null>(null)
+const refContextInner = ref<HTMLElement | null>(null)
+useContextPopupPosition({
+  active: () => !!refContext.value,
+  inner: refContextInner,
+  anchor: () => refContext.value?.el ?? null,
+  container: () => surfaceRef.value,
+})
+
+function referenceBodyHtml(el: Element): string {
+  try {
+    const mw = JSON.parse(el.getAttribute('data-mw') ?? '{}')
+    return mw?.body?.html ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function openRefContext(el: HTMLElement) {
+  refContext.value = { el, citation: citationOf(el), html: referenceBodyHtml(el) }
+  surfaceRef.value?.querySelectorAll('.ve-ref--focused').forEach((n) => n.classList.remove('ve-ref--focused'))
+  el.classList.add('ve-ref--focused')
+}
+
+function closeRefContext() {
+  refContext.value?.el.classList.remove('ve-ref--focused')
+  refContext.value = null
+}
+
+const refContextTool = computed(() => citationToolFor(refContext.value?.citation?.template ?? ''))
+
+const refForm = ref<{
+  mode: 'insert' | 'edit'
+  citation: CitationValue
+  /** Edit: the reference marker. */
+  el?: HTMLElement
+  /** Insert: the Citoid result it came from. */
+  resultIndex?: number
+  /** Insert: opened from "Manual" (cancelling it leaves "Add a citation", as in VE). */
+  manual?: boolean
+} | null>(null)
+const refFormComponent = computed(() => extensions.referenceForm ?? ReferenceFormDialog)
+
+function editReference() {
+  const ctx = refContext.value
+  if (!ctx?.citation) return
+  closeRefContext()
+  refForm.value = { mode: 'edit', citation: ctx.citation, el: ctx.el }
+}
+
+function onCitoidEditResult(index: number, citation: CitationValue) {
+  citoidSuspended.value = true
+  refForm.value = { mode: 'insert', citation, resultIndex: index }
+}
+
+/** "Manual" → a citation tool: VE opens the template's citation dialog, empty. */
+function onCitoidManual(template: string) {
+  citoidSuspended.value = true
+  refForm.value = { mode: 'insert', citation: { template, params: [] }, manual: true }
+}
+
+async function onRefFormSubmit(citation: CitationValue) {
+  const form = refForm.value
+  if (!form) return
+  refForm.value = null
+  const wikitext = citationWikitext(citation.template, citation.params)
+  const html = (await renderWikitext(props.page.host, props.page.title, wikitext)) || wikitext
+  if (form.mode === 'edit' && form.el) {
+    fix.updateCitation(form.el, html, citation)
+    if (surfaceRef.value) renumberReferences(surfaceRef.value)
+    hasChanges.value = true
+    nextTick(() => openRefContext(form.el!))
+    return
+  }
+  onCitationInsert({ html, citation })
+}
+
+/** Closing the form: back to the reference, or to the Citoid result (keeping any changes). */
+function onRefFormCancel(citation?: CitationValue) {
+  const form = refForm.value
+  refForm.value = null
+  if (form?.mode === 'insert' && form.manual) {
+    closeCitoid()
+    return
+  }
+  if (form?.mode === 'insert') {
+    if (citation && form.resultIndex !== undefined) void citoidDialogRef.value?.updateResult(form.resultIndex, citation)
+    citoidResume.value = true
+    citoidSuspended.value = false
+    return
+  }
+  if (form?.el) nextTick(() => openRefContext(form.el!))
 }
 
 // ── Lifecycle ────────────────────────────────────────────────────────────────
@@ -1367,6 +1592,7 @@ onMounted(async () => {
   const minimumLoad = new Promise((resolve) => setTimeout(resolve, isMobile.value ? 1200 : 1000))
   surface.innerHTML = props.html
   normalizeHandAuthoredReferences(surface)
+  renumberReferences(surface)
   // Chips need layout (they mark templates that render nothing), so before hiding sections.
   addTemplateChips(surface)
   if (sectionOnly.value) applySectionOnly(sectionOnly.value)
@@ -1471,6 +1697,7 @@ const titleFor = (f: Finding) =>
       @publish="publish"
       @back="leaveReview"
       @text-style="textStyle"
+      @cite="openCitoidAtCursor"
     />
 
     <!-- Vector: the tagline sits under the editor toolbar. -->
@@ -1782,16 +2009,53 @@ const titleFor = (f: Finding) =>
     </CdxDialog>
 
     <CitoidDialog
-      :open="!!citoid"
+      ref="citoidDialogRef"
+      :open="citoidOpen"
+      :keep-state="citoidResume"
       :skin="skin"
       :host="page.host"
       :page-title="page.title"
-      :anchor="citoid?.anchor ?? null"
+      :anchor="citoidPopupAnchor"
+      :container="surfaceRef"
       :replace="citoid?.replace"
       :initial-query="citoid?.query"
       :references="existingReferences"
       @insert="onCitationInsert"
       @cancel="closeCitoid"
+      @edit-result="onCitoidEditResult"
+      manual-form
+      @manual="onCitoidManual"
+    />
+
+    <CdxPopover
+      v-if="refContext"
+      :open="!!refContext"
+      :anchor="refContext?.el ?? null"
+      placement="bottom"
+      class="ve-ref-context"
+      @update:open="(v: boolean) => !v && closeRefContext()"
+    >
+      <template v-if="refContext">
+        <div ref="refContextInner" class="ve-ref-context__head">
+          <CdxIcon :icon="refContextTool.icon" />
+          <span class="ve-ref-context__title">{{ refContextTool.label }}</span>
+          <CdxButton v-if="refContext.citation" action="progressive" @click="editReference">Edit</CdxButton>
+        </div>
+        <!-- eslint-disable-next-line vue/no-v-html -->
+        <div class="ve-ref-context__body mw-parser-output" v-html="refContext.html" />
+      </template>
+    </CdxPopover>
+
+    <component
+      :is="refFormComponent"
+      :open="!!refForm"
+      :mode="refForm?.mode ?? 'insert'"
+      :citation="refForm?.citation ?? null"
+      :host="page.host"
+      :page-title="page.title"
+      :skin="skin"
+      @submit="onRefFormSubmit"
+      @cancel="onRefFormCancel"
     />
 
     <PublishDialog
@@ -1813,6 +2077,46 @@ const titleFor = (f: Finding) =>
     />
   </div>
 </template>
+
+<style>
+/* Placeholder reference while Citoid looks up, and the reference whose context is open. */
+.ve-editor__surface .ve-ref-pending,
+.ve-editor__surface sup.mw-ref.ve-ref--focused {
+  background: var(--background-color-progressive-subtle, #f1f4fd);
+  border-radius: 2px;
+}
+
+/* VE's context popups sit close under what they point at, and their arrow opens into the popup. */
+.ve-ref-context.cdx-popover {
+  margin-top: -5px;
+}
+
+.ve-ref-context .cdx-popover__arrow {
+  margin-top: 2px;
+}
+
+.ve-ref-context.cdx-popover {
+  width: 380px;
+  max-width: calc(100vw - 32px);
+}
+
+.ve-ref-context__head {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-50, 8px);
+}
+
+.ve-ref-context__title {
+  flex: 1;
+  font-weight: var(--font-weight-bold, 700);
+}
+
+.ve-ref-context__body {
+  margin-top: var(--spacing-50, 8px);
+  font-size: var(--font-size-small, 14px);
+  overflow-wrap: anywhere;
+}
+</style>
 
 <style scoped>
 .ve-editor {

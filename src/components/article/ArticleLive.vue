@@ -22,6 +22,12 @@ interface ArticleLiveCommonProps {
   wikiLinkRoute?: string
   /** Forwarded to **`ArticleHeader`** — save toast links to saved pages. */
   savedPagesRoute?: string
+  /**
+   * Article HTML to show instead of fetching it (fixed data, e.g. for user
+   * tests); **`article`** gives its title. Parsoid HTML or hand-authored
+   * markup with `sup.reference` / `ol.references`.
+   */
+  html?: string
 }
 
 /** Fixed article: `article` set; the random-only props are forbidden. */
@@ -138,6 +144,8 @@ interface Props {
   readRoute?: string
   wikiLinkRoute?: string
   savedPagesRoute?: string
+  /** Article HTML to show instead of fetching it (fixed data); **`article`** gives its title. */
+  html?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -160,6 +168,7 @@ const props = withDefaults(defineProps<Props>(), {
   readRoute: undefined,
   wikiLinkRoute: undefined,
   savedPagesRoute: undefined,
+  html: undefined,
 })
 
 const editing = defineModel<boolean>('editing', { default: false })
@@ -268,7 +277,9 @@ async function fetchArticle(title: string, host: string, lang: string, signal: A
   veShellRef.value?.exitEditForNavigation()
 
   const [body, articleView] = await Promise.all([
-    fetchArticleBody(title, host, { signal }),
+    props.html !== undefined
+      ? Promise.resolve({ html: props.html, liveTitle: title })
+      : fetchArticleBody(title, host, { signal }),
     props.app ? fetchArticleView(title, { signal, lang }) : Promise.resolve(null),
   ])
   if (signal.aborted) return
