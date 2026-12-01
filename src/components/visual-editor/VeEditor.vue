@@ -27,6 +27,7 @@ import FindingBody from './FindingBody.vue'
 import CitoidDialog, { type CitationInsert, type ExistingReference } from './CitoidDialog.vue'
 import ReferenceFormDialog from './ReferenceFormDialog.vue'
 import { useContextPopupPosition } from './useContextPopupPosition'
+import { referenceNumbers, renumberReferences } from './engine/references'
 import { citationOf, useVeExtensions, type CitationValue } from './engine/extensions'
 import { citationToolFor, citationWikitext, renderWikitext } from './engine/citoid'
 import PublishDialog, { type DiffBlock } from './PublishDialog.vue'
@@ -707,9 +708,19 @@ function onSurfaceMove(e: MouseEvent) {
 let lastBlock: Element | null = null
 const pageInfo = computed(() => ({ lang: props.page.lang, title: props.page.title }))
 
+/** Reference numbers and the list follow every change (typing can delete a marker). */
+let renumberFrame = 0
+function scheduleRenumber() {
+  cancelAnimationFrame(renumberFrame)
+  renumberFrame = requestAnimationFrame(() => {
+    if (surfaceRef.value) renumberReferences(surfaceRef.value)
+  })
+}
+
 function onInput() {
   hasChanges.value = true
   canRedo.value = false
+  scheduleRenumber()
   const block = blockOf(window.getSelection()?.anchorNode ?? null)
   if (block) {
     modifiedBlocks.add(block)
@@ -829,10 +840,12 @@ function onCopy(e: ClipboardEvent) {
 function undo() {
   document.execCommand('undo')
   canRedo.value = true
+  scheduleRenumber()
   scheduleLayout()
 }
 function redo() {
   document.execCommand('redo')
+  scheduleRenumber()
   scheduleLayout()
 }
 function textStyle(command: string) {
@@ -852,6 +865,7 @@ const dialog = ref<{
 function complete(f: Finding, message?: string) {
   status.set(f.id, 'done')
   hasChanges.value = true
+  scheduleRenumber()
   if (review.value) {
     scheduleLayout()
     return
@@ -1420,17 +1434,20 @@ function closeCitoid() {
 const existingReferences = computed<ExistingReference[]>(() => {
   void citoid.value
   const list: ExistingReference[] = []
-  surfaceRef.value
-    ?.querySelectorAll('ol.mw-references > li, ol.references > li')
-    .forEach((li, i) => {
-      const text = li.querySelector('.mw-reference-text, .reference-text')
-      if (!text) return
-      const labelMatch = li.id.match(/^cite_note-(\d+)$/)
-      list.push({
-        label: labelMatch ? `[${labelMatch[1]}]` : `[${i + 1}]`,
-        html: text.innerHTML,
-      })
+  const root = surfaceRef.value
+  if (!root) return list
+  // Labels are the references' current numbers (they change as references are added).
+  const numbers = referenceNumbers(root)
+  root.querySelectorAll('ol.mw-references > li, ol.references > li').forEach((li, i) => {
+    const text = li.querySelector('.mw-reference-text, .reference-text')
+    if (!text) return
+    const n = numbers.get(li.id)
+    const labelMatch = li.id.match(/^cite_note-(\d+)$/)
+    list.push({
+      label: n ? `[${n}]` : labelMatch ? `[${labelMatch[1]}]` : `[${i + 1}]`,
+      html: text.innerHTML,
     })
+  })
   return list
 })
 
@@ -1446,6 +1463,7 @@ function onCitationInsert(value: CitationInsert) {
     closeCitoid()
     if (!anchor?.isConnected) return
     const marker = fix.addCitationAt(root, anchor, value.html, value.reuseLabel, value.citation)
+    renumberReferences(root)
     const block = blockOf(marker)
     if (block) modifiedBlocks.add(block)
     hasChanges.value = true
@@ -1457,6 +1475,7 @@ function onCitationInsert(value: CitationInsert) {
   if (f.type === 'citationNeeded') fix.replaceWithCitation(root, f.element!, value.html, value.reuseLabel, value.citation)
   else if (f.type === 'convertReference') fix.setReferenceBody(f.element!, value.html)
   else fix.addCitationToParagraph(root, f.data!.paragraph, value.html, value.reuseLabel, value.citation)
+  renumberReferences(root)
   if (review.value) {
     reviewResolved(f)
     return
@@ -1535,6 +1554,7 @@ async function onRefFormSubmit(citation: CitationValue) {
   const html = (await renderWikitext(props.page.host, props.page.title, wikitext)) || wikitext
   if (form.mode === 'edit' && form.el) {
     fix.updateCitation(form.el, html, citation)
+    if (surfaceRef.value) renumberReferences(surfaceRef.value)
     hasChanges.value = true
     nextTick(() => openRefContext(form.el!))
     return
@@ -1572,6 +1592,7 @@ onMounted(async () => {
   const minimumLoad = new Promise((resolve) => setTimeout(resolve, isMobile.value ? 1200 : 1000))
   surface.innerHTML = props.html
   normalizeHandAuthoredReferences(surface)
+  renumberReferences(surface)
   // Chips need layout (they mark templates that render nothing), so before hiding sections.
   addTemplateChips(surface)
   if (sectionOnly.value) applySectionOnly(sectionOnly.value)

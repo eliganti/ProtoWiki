@@ -135,16 +135,13 @@ Checked in VisualEditor's code on 30 November 2026 (`ve.ui.MWParameterPage`,
 | Visual Editor: the toolbar's Cite button (and Cite in the mobile "+" menu) opens "Add a citation" at the cursor, remembering the cursor when focus moves to the toolbar (`VeToolbar.vue`, `VeEditor.vue`) | Fix: it did nothing, then opened at the start of the article; in VE it opens Citoid where the cursor is | To offer |
 | Citoid looks like VE's inspector: close button on the left, centred bold title, Insert filling a head of about 43px with no gap above the framed tabs; an arrow open towards the popup; regular-weight label in the small text size; the field joined to "Create" and focused on open (`CitoidDialog.vue`) | Fix: it looked unlike VE | To offer |
 | Context popups (Citoid, reference context) are placed like VE's: centred under the cursor or reference, kept inside the text column (about 20px past it) with the arrow staying on the anchor, never flipped above; the page scrolls so the whole popup is visible (new `useContextPopupPosition.ts`, `CitoidDialog.vue`, `VeEditor.vue`) | Fix: Codex flipped them above and kept them only inside the window | To offer |
+| Visual Editor: references are numbered in order of first appearance (re-used ones keep their number) and the reference list follows: new references get an entry, deleted ones leave it, edits update it; the Re-use tab shows the current numbers (new `engine/references.ts`, `engine/actions.ts`, `VeEditor.vue`) | Fix: a new reference took the next free number and didn't appear in the list | To offer |
 | Visual Editor: inserted citations keep their template and values (`data-ve-citation`); clicking a reference shows its context popup with "Edit", which opens a citation form with "Apply changes" (`engine/actions.ts`, `VeEditor.vue`, new `ReferenceFormDialog.vue`) | Fix: inserted references couldn't be edited | To offer |
 | Citoid: VE's pending look while looking up (moving stripes on the head and field) instead of a progress bar, and a `[…]` placeholder at the cursor while "Add a citation" is open (`CitoidDialog.vue`, `VeEditor.vue`) | Fix: matches what VE shows | To offer |
 | Citation previews (Citoid result, reference context popup) use the article's `mw-parser-output` styles, so links to PDFs get their icon (`CitoidDialog.vue`, `VeEditor.vue`) | Fix: the PDF icon was missing | To offer |
 | Extension points for prototypes: `provideVeExtensions` with `citoidPdfSupport`, `citoidLookup`, `citoidResultFooter` and `referenceForm` (new `engine/extensions.ts`, `CitoidDialog.vue`, `VeEditor.vue`, `engine/citoid.ts`) | Generic hooks, so proposals stay in their folder (`citoidLookup` lets a prototype answer demo links when Citoid is down) | To offer |
 | "Add a citation" → Manual → a citation tool (Website, Book, …) opens the citation form for that template, empty; cancelling it leaves "Add a citation", inserting puts the reference at the cursor (`CitoidDialog.vue`, `VeEditor.vue`) | Fix: in VE these open the template's citation dialog; ProtoWiki showed a small form inside the popup | To offer |
 | `ArticleLive`: `html` prop to show fixed article HTML instead of fetching it | Generic hook for fixed test data | To offer |
-
-Known gaps in the editor, not fixed yet: a new reference gets the next free number instead of
-renumbering the ones after it, and the references list at the bottom doesn't show new
-references.
 
 ## Decision log
 
