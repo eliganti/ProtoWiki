@@ -148,3 +148,7 @@ a prototype, or editing anything outside `src/prototypes/`, follow
 [`wmde-prototyping`](.agents/skills/wmde-prototyping/SKILL.md): proposals stay
 in the prototype's own folder, and shared code only gets fixes that make
 ProtoWiki match today's Wikipedia, offered back to wikimedia/ProtoWiki.
+
+To build a prototype from a designer's request (a filled-in copy of the
+team's Figma template, usually a PNG export in `requests/`), follow
+[`wmde-prototype-requests`](.agents/skills/wmde-prototype-requests/SKILL.md).
