@@ -101,7 +101,11 @@ Checked in VisualEditor's code on 30 November 2026 (`ve.ui.MWParameterPage`,
   starts as a button. The changes are a numbered list; each row opens and
   closes on its own, whether the change is on or off, and has an eye button
   that takes the page to where the change shows (the same as a link with
-  `show=<change>`). Whole set-ups can be saved under a name in the browser. Example:
+  `show=<change>`). Whole set-ups can be saved under a name in the browser.
+- **Articles:** a prototype keeps article changes on its own page, so the
+  panel stays: the header search opens articles there
+  (`provideChromeSearchHandlers`), and the panel can open any article or go
+  back to the fixed test excerpt. Links and saved set-ups keep the article. Example:
   `src/prototypes/citoid-pdf-flow/DesignPanel.vue` and `state.ts` (it can move
   to shared WMDE tooling once a second prototype needs it). Other team
   settings can stay in ProtoWiki's settings menu.

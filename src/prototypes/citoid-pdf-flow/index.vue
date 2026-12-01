@@ -22,7 +22,7 @@ definePage({
   },
 })
 
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { CdxButton, CdxIcon } from '@wikimedia/codex'
 
@@ -31,6 +31,7 @@ import ChromeWrapper from '@/components/chrome/ChromeWrapper.vue'
 import SettingsPopover from '@/components/settings/SettingsPopover.vue'
 import SuggestionSettingsPanel from '@/components/settings/SuggestionSettingsPanel.vue'
 import { provideVeExtensions } from '@/components/visual-editor/engine/extensions'
+import { provideChromeSearchHandlers } from '@/composables/useChromeSearch'
 import { useWikiPageTitleQuery } from '@/composables/useWikiPageTitleQuery'
 import { globalSkin } from '@/theme'
 import { ARTICLE_TEMPLATE_PATH, SAVED_PAGES_TEMPLATE_PATH } from '@/composables/webTemplatePaths'
@@ -40,6 +41,7 @@ import DesignPanel from './DesignPanel.vue'
 import PdfNotice from './PdfNotice.vue'
 import ReferenceForm from './ReferenceForm.vue'
 import { demoPdfFor, demoPdfLookup } from './demoPdf'
+import { useOpenArticle } from './openArticle'
 import { showChange } from './present'
 import { applyQuery, settings } from './state'
 
@@ -63,20 +65,41 @@ onMounted(() => {
 })
 
 const { titleFromQuery, setWikiPageTitle } = useWikiPageTitleQuery()
-/** A live article only when the link names one. */
-const liveTitle = titleFromQuery.value
-const article = computed(() => liveTitle ?? ARTICLE_TITLE)
+
+/**
+ * The article in the editor: a live one when the link names it (`?title=`),
+ * else the fixed excerpt. A new title (header search, the design panel, the
+ * browser's Back button) reloads the editor with it; the title Wikipedia
+ * resolves it to (a redirect, say) only updates the address.
+ */
+const loadedTitle = ref<string | null>(titleFromQuery.value)
+let resolvedTo: string | null = null
+watch(titleFromQuery, (title) => {
+  if (title && title === resolvedTo) return
+  loadedTitle.value = title
+})
+const article = computed(() => loadedTitle.value ?? ARTICLE_TITLE)
 /** Fixed HTML; the entry point adds [citation needed] (the article reloads when it changes). */
 const fixedHtml = computed(() =>
-  liveTitle ? undefined : articleHtml({ citationNeeded: settings.entry === 'suggestion' }),
+  loadedTitle.value ? undefined : articleHtml({ citationNeeded: settings.entry === 'suggestion' }),
 )
+
+/** The header search (desktop and phone) opens articles here, not on ProtoWiki's article page. */
+const openArticle = useOpenArticle()
+provideChromeSearchHandlers({
+  onSelect: (title) => openArticle(title),
+  onSubmit: ({ title, query }) => openArticle(title ?? query),
+})
 
 const isMobile = computed(() => globalSkin.value === 'mobile')
 const editing = ref(false)
 const suggestionCount = ref<number | null>(null)
 
 function onTitleResolved(title: string) {
-  if (liveTitle && title?.trim()) setWikiPageTitle(title)
+  const trimmed = title?.trim()
+  if (!loadedTitle.value || !trimmed || trimmed === titleFromQuery.value) return
+  resolvedTo = trimmed
+  setWikiPageTitle(trimmed)
 }
 </script>
 
@@ -118,7 +141,7 @@ function onTitleResolved(title: string) {
     </template>
 
     <ArticleLive
-      :key="settings.entry"
+      :key="`${settings.entry}|${article}`"
       v-model:editing="editing"
       v-model:suggestion-count="suggestionCount"
       editable

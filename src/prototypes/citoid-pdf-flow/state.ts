@@ -636,7 +636,7 @@ export function prototypeLink(options: { test: boolean; show?: ChangeId | null }
   return `${window.location.origin}${window.location.pathname}?${params.toString()}`
 }
 
-/** A set-up saved under a name in this browser: the parameters of its link. */
+/** A set-up saved under a name in this browser: the parameters of its link (with its article). */
 export interface SavedSetup {
   id: string
   name: string
@@ -668,9 +668,10 @@ watch(
   { deep: true },
 )
 
+/** The set-up's parameters, with the article (`title`), without the reader's skin and theme. */
 function currentQuery(): string {
   const params = new URL(prototypeLink({ test: false })).searchParams
-  for (const k of ['title', 'skin', 'theme']) params.delete(k)
+  for (const k of ['skin', 'theme']) params.delete(k)
   return params.toString()
 }
 
@@ -705,8 +706,13 @@ export function setupLink(setup: SavedSetup, test: boolean): string {
   const params = new URLSearchParams(setup.query)
   if (test) params.set('test', '1')
   const current = new URLSearchParams(window.location.search)
-  for (const k of ['title', 'skin', 'theme']) if (current.get(k)) params.set(k, current.get(k)!)
+  for (const k of ['skin', 'theme']) if (current.get(k)) params.set(k, current.get(k)!)
   return `${window.location.origin}${window.location.pathname}?${params.toString()}`
+}
+
+/** The article a saved set-up opens: a live title, or null for the fixed excerpt. */
+export function setupTitle(setup: SavedSetup): string | null {
+  return new URLSearchParams(setup.query).get('title')
 }
 
 /** Links of PDF results seen in Citoid: their reference form shows the form notice. */

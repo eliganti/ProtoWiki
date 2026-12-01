@@ -14,6 +14,7 @@
  * and it stays usable while a dialog is open (see `keepUsable`).
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   CdxButton,
   CdxCheckbox,
@@ -36,7 +37,9 @@ import {
   cdxIconTrash,
 } from '@wikimedia/codex-icons'
 
+import { ARTICLE_TITLE } from './article'
 import { DEMO_CODE, DEMO_PDF_DEFAULT } from './demoPdf'
+import { useOpenArticle } from './openArticle'
 import { presenting, showChange } from './present'
 import {
   CHANGES,
@@ -48,6 +51,7 @@ import {
   loadSetup,
   saveSetup,
   setupLink,
+  setupTitle,
   setups,
   copyVersion,
   deleteVersion,
@@ -59,6 +63,7 @@ import {
   versionsOf,
   type ChangeId,
   type ChangeInfo,
+  type SavedSetup,
   type NoticeId,
   type NoticeVersion,
 } from './state'
@@ -212,6 +217,26 @@ function copyLink() {
 function show(id: ChangeId) {
   if (!docked.value) open.value = false
   void showChange(id)
+}
+
+/** Article: a live one (`?title=`) or the fixed excerpt. */
+const route = useRoute()
+const openArticle = useOpenArticle()
+const currentTitle = computed(() =>
+  typeof route.query.title === 'string' && route.query.title.trim() ? route.query.title : null,
+)
+const articleInput = ref('')
+function openTyped() {
+  if (!articleInput.value.trim()) return
+  openArticle(articleInput.value)
+  articleInput.value = ''
+}
+
+/** Loading a set-up also opens its article. */
+function load(setup: SavedSetup) {
+  loadSetup(setup)
+  const title = setupTitle(setup)
+  if (title !== currentTitle.value) openArticle(title)
 }
 
 const setupName = ref('')
@@ -475,6 +500,37 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
         </div>
 
         <section class="design-panel__section">
+          <h3 class="design-panel__subtitle">Article</h3>
+          <p class="design-panel__note">
+            <template v-if="currentTitle">
+              Showing “{{ currentTitle }}”, live from Wikipedia.
+            </template>
+            <template v-else>
+              Showing the fixed excerpt of “{{ ARTICLE_TITLE }}”: the same for everyone, also when
+              Wikipedia is slow or down. Best for tests.
+            </template>
+          </p>
+          <div class="design-panel__save">
+            <CdxTextInput
+              v-model="articleInput"
+              placeholder="Article title, for example Fula language"
+              aria-label="Wikipedia article to open"
+              @keydown.enter="openTyped"
+            />
+            <CdxButton :disabled="!articleInput.trim()" @click="openTyped">Open</CdxButton>
+          </div>
+          <div v-if="currentTitle">
+            <CdxButton weight="quiet" action="progressive" @click="openArticle(null)">
+              Back to the fixed excerpt
+            </CdxButton>
+          </div>
+          <p class="design-panel__note">
+            The search at the top of the page opens articles here too. Links and saved set-ups keep
+            the article.
+          </p>
+        </section>
+
+        <section class="design-panel__section">
           <CdxField>
             <template #label>Demo PDF link</template>
             <CdxTextInput v-model="settings.demoPdf" :placeholder="DEMO_PDF_DEFAULT" />
@@ -545,7 +601,7 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
                 <span v-if="isCurrentSetup(s)" class="design-panel__summary">Showing now</span>
               </span>
               <div class="design-panel__buttons">
-                <CdxButton size="small" @click="loadSetup(s)">Load</CdxButton>
+                <CdxButton size="small" @click="load(s)">Load</CdxButton>
                 <CdxButton
                   size="small"
                   weight="quiet"
