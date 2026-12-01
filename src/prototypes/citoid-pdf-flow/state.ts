@@ -9,8 +9,9 @@
  * the id of the version. The notices also carry custom copy:
  *   popup=off|<version>|custom (+ popup-text, popup-type, popup-button, popup-name)
  *   form=off|<version>|custom (+ form-text, form-type, form-name)
- * Other parameters: collapse-style=subtle|icon|text|more, focus=0|1 (descriptions
- * open while their field is focused), exp=0|1, entry=suggestion|cite, test=1.
+ * Other parameters: collapse-style=subtle|icon|text|more, reveal-show and
+ * reveal-hide (the text link's words), exp=0|1, entry=suggestion|cite, test=1,
+ * show=<change> (open the page where that change shows, see present.ts).
  *
  * To add a design change: add it to CHANGES and `defaults()` below (the panel
  * lists it), and read `design.<id>` where the change is drawn.
@@ -43,6 +44,8 @@ export type ChangeId =
   | 'descBelow'
   | 'hideTemplateDesc'
   | 'collapseDesc'
+  | 'revealStyle'
+  | 'expandOnFocus'
   | 'searchAll'
   | 'refPreview'
   | NoticeId
@@ -89,7 +92,7 @@ export interface ChangeInfo {
   /** Versions (notices list theirs in TEAM_VERSIONS and `local`). */
   versions: VersionInfo[]
   /** How the panel shows the versions. */
-  kind?: 'notice' | 'lines'
+  kind?: 'notice' | 'lines' | 'reveal'
 }
 
 export const LINE_CHOICES = ['0', '1', '2', '3', '4']
@@ -214,6 +217,64 @@ export const CHANGES: ChangeInfo[] = [
     })),
   },
   {
+    id: 'revealStyle',
+    name: 'One way to show hidden descriptions',
+    today:
+      'Field descriptions use a blue "More" at the end of their first line; the template description isn\'t hidden.',
+    todayOn: false,
+    param: 'reveal',
+    offValue: 'off',
+    kind: 'reveal',
+    versions: [
+      {
+        id: 'info',
+        name: 'Info button',
+        description:
+          'An (i) button next to the template name and next to each field label opens the description in place.',
+      },
+      {
+        id: 'link',
+        name: 'Text link',
+        description:
+          'A text link under the template name and in each field opens the description; you can change its words.',
+      },
+      {
+        id: 'popover',
+        name: 'Info button, popover',
+        description:
+          'An (i) button next to the template name and next to each field label opens the description in a popover.',
+      },
+      {
+        id: 'more',
+        name: '"More" at the end of the line',
+        description:
+          'Today\'s pattern for field descriptions, also for the template: the first line, with a blue "More".',
+      },
+      {
+        id: 'text',
+        name: 'Click the text',
+        description:
+          'The visible part ends with "…" and opens when clicked, as VisualEditor does on small screens.',
+      },
+    ],
+  },
+  {
+    id: 'expandOnFocus',
+    name: 'Full description while a field is focused',
+    today: 'Not in the product: a description stays as it is while you type in its field.',
+    todayOn: false,
+    param: 'focus',
+    offValue: 'off',
+    versions: [
+      {
+        id: 'on',
+        name: 'On',
+        description:
+          'Clicking or tabbing into a field opens its whole description; it closes again when you leave the field.',
+      },
+    ],
+  },
+  {
     id: 'searchAll',
     name: 'Search all field',
     today: 'Shown: "Find field" at the top of the options panel.',
@@ -291,6 +352,10 @@ export const COLLAPSE_STYLES: { id: CollapseStyle; name: string; description: st
   { id: 'more', name: 'Blue "More"', description: 'As today: a blue "More" button with an icon.' },
 ]
 const isCollapseStyle = (v: unknown): v is CollapseStyle => COLLAPSE_STYLES.some((c) => c.id === v)
+
+/** "revealStyle": one way to open hidden descriptions, for the template and the fields. */
+export type RevealStyle = 'info' | 'link' | 'popover' | 'more' | 'text'
+export const REVEAL_LINK_DEFAULTS = { show: 'Show description', hide: 'Hide description' }
 interface ChangeState {
   on: boolean
   version: string
@@ -313,6 +378,8 @@ function defaults() {
       descBelow: { on: true, version: 'below' },
       hideTemplateDesc: { on: true, version: 'info' },
       collapseDesc: { on: true, version: '2' },
+      revealStyle: { on: true, version: 'info' },
+      expandOnFocus: { on: true, version: 'on' },
       searchAll: { on: false, version: 'on' },
       refPreview: { on: true, version: 'panel' },
       popupNotice: { on: true, version: 'ek' },
@@ -322,7 +389,8 @@ function defaults() {
     noticeForExperienced: true,
     entry: 'cite' as Entry,
     collapseStyle: 'subtle' as CollapseStyle,
-    expandOnFocus: true,
+    revealShow: REVEAL_LINK_DEFAULTS.show,
+    revealHide: REVEAL_LINK_DEFAULTS.hide,
   }
 }
 
@@ -352,7 +420,11 @@ function load() {
     d.noticeForExperienced = saved.noticeForExperienced !== false
     d.entry = saved.entry === 'suggestion' ? 'suggestion' : 'cite'
     if (isCollapseStyle(saved.collapseStyle)) d.collapseStyle = saved.collapseStyle
-    if (typeof saved.expandOnFocus === 'boolean') d.expandOnFocus = saved.expandOnFocus
+    // Saved before "expandOnFocus" became a change of its own.
+    if (typeof saved.expandOnFocus === 'boolean' && !saved.design?.expandOnFocus)
+      d.design.expandOnFocus.on = saved.expandOnFocus
+    if (typeof saved.revealShow === 'string') d.revealShow = saved.revealShow.slice(0, 60)
+    if (typeof saved.revealHide === 'string') d.revealHide = saved.revealHide.slice(0, 60)
   } catch {
     /* storage unavailable */
   }
@@ -366,7 +438,10 @@ export const settings = reactive({
   noticeForExperienced: initial.noticeForExperienced,
   entry: initial.entry,
   collapseStyle: initial.collapseStyle,
-  expandOnFocus: initial.expandOnFocus,
+  revealShow: initial.revealShow,
+  revealHide: initial.revealHide,
+  /** From a link with `show=<change>`: go to that change once the page is ready. */
+  showOnLoad: null as ChangeId | null,
   /** Opened from a test link: no design panel, no settings. */
   test: false,
 })
@@ -384,7 +459,8 @@ watch(
           noticeForExperienced: settings.noticeForExperienced,
           entry: settings.entry,
           collapseStyle: settings.collapseStyle,
-          expandOnFocus: settings.expandOnFocus,
+          revealShow: settings.revealShow,
+          revealHide: settings.revealHide,
         }),
       )
     } catch {
@@ -406,10 +482,16 @@ export function collapseRule(): {
   style: CollapseStyle
   onFocus: boolean
 } {
+  const onFocus = design.expandOnFocus.on
   const v = versionOf('collapseDesc')
-  if (v === null) return { over: 3, show: 1, style: 'more', onFocus: false }
+  if (v === null) return { over: 3, show: 1, style: 'more', onFocus }
   const n = Math.min(4, Math.max(0, parseInt(v, 10) || 0))
-  return { over: n, show: n, style: settings.collapseStyle, onFocus: settings.expandOnFocus }
+  return { over: n, show: n, style: settings.collapseStyle, onFocus }
+}
+
+/** The shared way to open hidden descriptions, or null when each keeps its own. */
+export function revealStyle(): RevealStyle | null {
+  return versionOf('revealStyle') as RevealStyle | null
 }
 
 export function versionsOf(id: NoticeId): NoticeVersion[] {
@@ -495,8 +577,13 @@ export function applyQuery(query: Record<string, unknown>) {
   if (q('options') === 'smart') design.hideUnused = { on: true, version: 'smart' }
   const style = q('collapse-style')
   if (isCollapseStyle(style)) settings.collapseStyle = style
-  if (q('focus') === '0') settings.expandOnFocus = false
-  if (q('focus') === '1') settings.expandOnFocus = true
+  // Links made before "expandOnFocus" was a change of its own: focus=0|1.
+  if (q('focus') === '0') design.expandOnFocus.on = false
+  if (q('focus') === '1') design.expandOnFocus.on = true
+  if (q('reveal-show') !== undefined) settings.revealShow = q('reveal-show')!.slice(0, 60)
+  if (q('reveal-hide') !== undefined) settings.revealHide = q('reveal-hide')!.slice(0, 60)
+  const show = q('show')
+  if (show && CHANGES.some((c) => c.id === show)) settings.showOnLoad = show as ChangeId
   if (q('exp') === '0') settings.noticeForExperienced = false
   if (q('exp') === '1') settings.noticeForExperienced = true
   if (q('entry') === 'suggestion' || q('entry') === 'cite') settings.entry = q('entry') as Entry
@@ -504,7 +591,7 @@ export function applyQuery(query: Record<string, unknown>) {
 }
 
 /** A link to this prototype with the current set-up. */
-export function prototypeLink(options: { test: boolean }): string {
+export function prototypeLink(options: { test: boolean; show?: ChangeId | null }): string {
   const params = new URLSearchParams()
   for (const c of CHANGES) {
     if (c.kind === 'notice') {
@@ -525,10 +612,87 @@ export function prototypeLink(options: { test: boolean }): string {
     }
   }
   params.set('collapse-style', settings.collapseStyle)
-  params.set('focus', settings.expandOnFocus ? '1' : '0')
+  if (settings.revealShow !== REVEAL_LINK_DEFAULTS.show)
+    params.set('reveal-show', settings.revealShow)
+  if (settings.revealHide !== REVEAL_LINK_DEFAULTS.hide)
+    params.set('reveal-hide', settings.revealHide)
   params.set('exp', settings.noticeForExperienced ? '1' : '0')
   if (settings.entry === 'suggestion') params.set('entry', 'suggestion')
   if (options.test) params.set('test', '1')
+  if (options.show) params.set('show', options.show)
+  const current = new URLSearchParams(window.location.search)
+  for (const k of ['title', 'skin', 'theme']) if (current.get(k)) params.set(k, current.get(k)!)
+  return `${window.location.origin}${window.location.pathname}?${params.toString()}`
+}
+
+/** A set-up saved under a name in this browser: the parameters of its link. */
+export interface SavedSetup {
+  id: string
+  name: string
+  query: string
+  saved: string
+}
+
+const SETUPS = 'protowiki:citoid-pdf-flow:setups'
+function loadSetups(): SavedSetup[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(SETUPS) ?? '[]')
+    return Array.isArray(list)
+      ? list.filter((x) => x && typeof x.name === 'string' && typeof x.query === 'string')
+      : []
+  } catch {
+    return []
+  }
+}
+export const setups = reactive<SavedSetup[]>(loadSetups())
+watch(
+  setups,
+  () => {
+    try {
+      localStorage.setItem(SETUPS, JSON.stringify(setups))
+    } catch {
+      /* storage unavailable */
+    }
+  },
+  { deep: true },
+)
+
+function currentQuery(): string {
+  const params = new URL(prototypeLink({ test: false })).searchParams
+  for (const k of ['title', 'skin', 'theme']) params.delete(k)
+  return params.toString()
+}
+
+/** Save the whole set-up (switches, versions, copy) under a name; the same name replaces it. */
+export function saveSetup(name: string) {
+  const clean = name.trim().slice(0, 60)
+  if (!clean) return
+  const existing = setups.find((x) => x.name === clean)
+  const entry = { name: clean, query: currentQuery(), saved: new Date().toISOString() }
+  if (existing) Object.assign(existing, entry)
+  else setups.unshift({ id: newId(), ...entry })
+}
+
+export function loadSetup(setup: SavedSetup) {
+  settings.entry = 'cite'
+  settings.revealShow = REVEAL_LINK_DEFAULTS.show
+  settings.revealHide = REVEAL_LINK_DEFAULTS.hide
+  applyQuery(Object.fromEntries(new URLSearchParams(setup.query)))
+}
+
+export function deleteSetup(setup: SavedSetup) {
+  const i = setups.indexOf(setup)
+  if (i >= 0) setups.splice(i, 1)
+}
+
+/** Is the page showing this saved set-up right now? */
+export function isCurrentSetup(setup: SavedSetup): boolean {
+  return setup.query === currentQuery()
+}
+
+export function setupLink(setup: SavedSetup, test: boolean): string {
+  const params = new URLSearchParams(setup.query)
+  if (test) params.set('test', '1')
   const current = new URLSearchParams(window.location.search)
   for (const k of ['title', 'skin', 'theme']) if (current.get(k)) params.set(k, current.get(k)!)
   return `${window.location.origin}${window.location.pathname}?${params.toString()}`

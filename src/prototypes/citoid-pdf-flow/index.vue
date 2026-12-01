@@ -22,7 +22,7 @@ definePage({
   },
 })
 
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { CdxButton, CdxIcon } from '@wikimedia/codex'
 
@@ -39,6 +39,7 @@ import { ARTICLE_TITLE, articleHtml } from './article'
 import DesignPanel from './DesignPanel.vue'
 import PdfNotice from './PdfNotice.vue'
 import ReferenceForm from './ReferenceForm.vue'
+import { showChange } from './present'
 import { applyQuery, settings } from './state'
 
 provideVeExtensions({
@@ -49,6 +50,11 @@ provideVeExtensions({
 
 const route = useRoute()
 applyQuery(route.query)
+
+/** A link with `show=<change>` opens the page where that change shows. */
+onMounted(() => {
+  if (settings.showOnLoad) void showChange(settings.showOnLoad)
+})
 
 const { titleFromQuery, setWikiPageTitle } = useWikiPageTitleQuery()
 /** A live article only when the link names one. */

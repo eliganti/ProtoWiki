@@ -2,18 +2,26 @@
 /**
  * A description that collapses when it's long, as VE's template dialog does
  * (`ve.ui.MWExpandableContentElement`). Today: longer than 3 lines shows 1
- * line, with a blue "More". Design change "collapseDesc": longer than N lines
- * shows N (0 to 4), with a button style (see COLLAPSE_STYLES), and optionally
- * the whole description while its field is focused. Props override the rule
- * (the template description uses 1 line).
+ * line, with a blue "More".
+ *
+ * - How much shows: "collapseDesc" (N lines, 0 to 4), or the `over`/`show`
+ *   props (the template description).
+ * - How it opens: "revealStyle" when it's on (an (i) button next to the
+ *   label, which the parent draws; a text link; "More"; or clicking the
+ *   text), else "collapseDesc"'s button style.
+ * - "expandOnFocus": the whole description while its field is focused.
+ *
+ * The parent owns the open state (`open`, `toggle`), so a button elsewhere
+ * (next to the label) can open it; `collapsible` says whether anything is hidden.
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { CdxButton, CdxIcon } from '@wikimedia/codex'
 import { cdxIconCollapse, cdxIconExpand, cdxIconInfo } from '@wikimedia/codex-icons'
 
-import { collapseRule, type CollapseStyle } from './state'
+import { collapseRule, revealStyle, settings } from './state'
 
 const props = defineProps<{
+  open: boolean
   /** The field's input has focus. */
   focused?: boolean
   over?: number
@@ -21,51 +29,58 @@ const props = defineProps<{
   /** Don't open while focused (the template description has no field). */
   ignoreFocus?: boolean
 }>()
+const emit = defineEmits<{ toggle: []; collapsible: [value: boolean] }>()
 
 const textEl = ref<HTMLElement | null>(null)
 const lines = ref(0)
 const lineHeight = ref(22)
-const expanded = ref(false)
+
+type Control = 'external' | 'link' | 'text' | 'more' | 'subtle' | 'icon'
 
 const rule = computed(() => {
   const r = collapseRule()
-  return {
-    over: props.over ?? r.over,
-    show: props.show ?? r.show,
-    style: r.style,
-    onFocus: !props.ignoreFocus && r.onFocus,
-  }
+  const reveal = revealStyle()
+  const show = props.show ?? r.show
+  const onFocus = !props.ignoreFocus && r.onFocus
+  let control: Control =
+    reveal === 'info' || reveal === 'popover'
+      ? 'external'
+      : reveal === 'link' || reveal === 'text' || reveal === 'more'
+        ? reveal
+        : r.style
+  // "Click the text" needs some text, or opening on focus.
+  if (control === 'text' && show === 0 && !onFocus) control = reveal ? 'link' : 'subtle'
+  return { over: props.over ?? r.over, show, onFocus, control }
 })
-/** "Click the text" needs some text, or opening on focus; else it falls back to grey text. */
-const style = computed<CollapseStyle>(() =>
-  rule.value.style === 'text' && rule.value.show === 0 && !rule.value.onFocus
-    ? 'subtle'
-    : rule.value.style,
-)
+
 const focusOpen = computed(() => rule.value.onFocus && !!props.focused)
 const collapsible = computed(() => lines.value > rule.value.over)
-const collapsed = computed(() => collapsible.value && !expanded.value && !focusOpen.value)
+const collapsed = computed(() => collapsible.value && !props.open && !focusOpen.value)
 /** No button while focus keeps it open: it closes again when the field loses focus. */
 const showButton = computed(
-  () => collapsible.value && style.value !== 'text' && !(focusOpen.value && !expanded.value),
+  () =>
+    collapsible.value &&
+    !['external', 'text'].includes(rule.value.control) &&
+    !(focusOpen.value && !props.open),
 )
-const clickText = computed(() => collapsible.value && style.value === 'text')
+const clickText = computed(() => collapsible.value && rule.value.control === 'text')
+const textFocusable = computed(() => clickText.value && !(rule.value.show === 0 && collapsed.value))
 const label = computed(() => {
+  if (rule.value.control === 'link')
+    return collapsed.value ? settings.revealShow : settings.revealHide
   if (rule.value.show === 0) return collapsed.value ? 'Show description' : 'Hide description'
   return collapsed.value ? 'More' : 'Less'
 })
 const icon = computed(() => {
-  if (style.value === 'icon' && rule.value.show === 0 && collapsed.value) return cdxIconInfo
+  if (rule.value.control === 'icon' && rule.value.show === 0 && collapsed.value) return cdxIconInfo
   return collapsed.value ? cdxIconExpand : cdxIconCollapse
 })
 
-function toggle() {
-  expanded.value = !expanded.value
-}
+watch(collapsible, (v) => emit('collapsible', v), { immediate: true })
 
 function onTextClick() {
   // Don't toggle when someone selects text.
-  if (clickText.value && !window.getSelection()?.toString()) toggle()
+  if (clickText.value && !window.getSelection()?.toString()) emit('toggle')
 }
 
 function measure() {
@@ -99,10 +114,11 @@ onBeforeUnmount(() => {
   <div
     class="field-doc"
     :class="[
-      `field-doc--${style}`,
+      `field-doc--${rule.control}`,
       {
         'field-doc--collapsed': collapsed,
         'field-doc--inline': collapsed && rule.show > 0,
+        'field-doc--start': rule.show === 0,
       },
     ]"
   >
@@ -110,43 +126,53 @@ onBeforeUnmount(() => {
       ref="textEl"
       class="field-doc__text"
       :style="collapsed ? { maxHeight: `${rule.show * lineHeight}px` } : undefined"
-      :role="clickText && !(rule.show === 0 && collapsed) ? 'button' : undefined"
-      :tabindex="clickText && !(rule.show === 0 && collapsed) ? 0 : undefined"
+      :role="textFocusable ? 'button' : undefined"
+      :tabindex="textFocusable ? 0 : undefined"
       :aria-expanded="clickText ? !collapsed : undefined"
       @click="onTextClick"
-      @keydown.enter.prevent="clickText && toggle()"
-      @keydown.space.prevent="clickText && toggle()"
+      @keydown.enter.prevent="clickText && emit('toggle')"
+      @keydown.space.prevent="clickText && emit('toggle')"
     >
       <slot />
     </div>
     <span
-      v-if="clickText && collapsed && rule.show > 0"
+      v-if="collapsed && rule.show > 0 && (clickText || rule.control === 'external')"
       class="field-doc__ellipsis"
       aria-hidden="true"
       >…</span
     >
     <div v-if="showButton" class="field-doc__toggle">
+      <!-- Text link ("revealStyle" link): a button that looks like a link. -->
+      <button
+        v-if="rule.control === 'link'"
+        type="button"
+        class="field-doc__link"
+        :aria-expanded="!collapsed"
+        @click="emit('toggle')"
+      >
+        {{ label }}
+      </button>
       <CdxButton
-        v-if="style === 'icon'"
+        v-else-if="rule.control === 'icon'"
         weight="quiet"
         size="small"
         class="field-doc__icon"
         :aria-label="collapsed ? 'Show the full description' : 'Show less of the description'"
         :aria-expanded="!collapsed"
-        @click="toggle"
+        @click="emit('toggle')"
       >
         <CdxIcon :icon="icon" size="small" />
       </CdxButton>
       <CdxButton
         v-else
         weight="quiet"
-        :action="style === 'more' ? 'progressive' : 'default'"
+        :action="rule.control === 'more' ? 'progressive' : 'default'"
         size="small"
-        :class="{ 'field-doc__subtle': style === 'subtle' }"
+        :class="{ 'field-doc__subtle': rule.control === 'subtle' }"
         :aria-expanded="!collapsed"
-        @click="toggle"
+        @click="emit('toggle')"
       >
-        <CdxIcon v-if="style === 'more'" :icon="icon" />
+        <CdxIcon v-if="rule.control === 'more'" :icon="icon" />
         {{ label }}
       </CdxButton>
     </div>
@@ -170,9 +196,14 @@ onBeforeUnmount(() => {
   margin-top: var(--spacing-25, 4px);
 }
 
+/* The button stays on one side: the end of the line, or the start when no lines show. */
 .field-doc__toggle {
   display: flex;
   justify-content: flex-end;
+}
+
+.field-doc--start .field-doc__toggle {
+  justify-content: flex-start;
 }
 
 /* Collapsed to some lines: the button sits at the end of the last line, over a fade (as in VE). */
@@ -191,11 +222,6 @@ onBeforeUnmount(() => {
 .field-doc__ellipsis {
   padding-left: 32px;
   line-height: inherit;
-}
-
-/* Collapsed to no lines: only the button. */
-.field-doc--collapsed:not(.field-doc--inline) .field-doc__toggle {
-  justify-content: flex-start;
 }
 
 .field-doc__toggle :deep(.cdx-button) {
@@ -218,6 +244,33 @@ onBeforeUnmount(() => {
 
 .field-doc__icon :deep(.cdx-icon) {
   color: inherit;
+}
+
+/* Text link: Codex link colours on a button. */
+.field-doc__link {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--color-progressive, #36c);
+  font: inherit;
+  font-size: var(--font-size-small, 14px);
+  cursor: pointer;
+}
+
+.field-doc__link:hover {
+  color: var(--color-progressive--hover, #3056a9);
+  text-decoration: underline;
+}
+
+.field-doc__link:active {
+  color: var(--color-progressive--active, #233566);
+}
+
+.field-doc__link:focus-visible {
+  outline: 2px solid var(--border-color-progressive--focus, #36c);
+  outline-offset: 1px;
 }
 
 /* Click the text. */

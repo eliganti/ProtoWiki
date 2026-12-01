@@ -4,13 +4,14 @@
  * read the link of (`source: ["pdf-mvp"]`), a notice with a button that opens
  * the reference form. Hidden for experienced editors when that's switched off.
  */
-import { computed, watchEffect } from 'vue'
+import { computed, watch, watchEffect } from 'vue'
 import { CdxButton, CdxMessage } from '@wikimedia/codex'
 
 import type { CitoidResultInfo } from '@/components/visual-editor/engine/extensions'
 import { useEffectiveEditorEditCount } from '@/composables/useEffectiveEditorEditCount'
 import { editorIsExperienced } from '@/config'
 
+import { presenting } from './present'
 import { activeNotice, pdfUrls, plainNotice, settings } from './state'
 
 const props = defineProps<{ result: CitoidResultInfo }>()
@@ -32,6 +33,14 @@ const show = computed(
 watchEffect(() => {
   if (isPdf.value && url.value) pdfUrls.add(url.value)
 })
+
+/** A "Show" button in the design panel asks for the reference form (also when the notice is off). */
+watch(
+  () => presenting.requestEdit,
+  () => {
+    if (isPdf.value) emit('edit')
+  },
+)
 </script>
 
 <template>

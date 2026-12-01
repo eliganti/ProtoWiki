@@ -95,7 +95,9 @@ Checked in VisualEditor's code on 30 November 2026 (`ve.ui.MWParameterPage`,
   "Design changes" panel built in the prototype's folder. On wide windows it
   docks on the right and the page uses the rest of the window; on phones it
   starts as a button. The changes are a numbered list; each row opens and
-  closes on its own, whether the change is on or off. Example:
+  closes on its own, whether the change is on or off, and has an eye button
+  that takes the page to where the change shows (the same as a link with
+  `show=<change>`). Whole set-ups can be saved under a name in the browser. Example:
   `src/prototypes/citoid-pdf-flow/DesignPanel.vue` and `state.ts` (it can move
   to shared WMDE tooling once a second prototype needs it). Other team
   settings can stay in ProtoWiki's settings menu.
@@ -145,6 +147,7 @@ Newest first.
 
 | Date | Decision |
 | --- | --- |
+| 2026-12-01 | Every design change gets a "Show" (eye) button that takes the page to where it shows, and links can open there (`show=`). Hidden descriptions get one shared way to open (an (i) button, a text link with editable words, a popover, "More", or clicking the text) for the template and the fields; opening a field's description on focus is a change of its own. Set-ups can be saved under a name. |
 | 2026-11-30 | The reference form also gets a switchable reference preview (bottom of the options panel or of the form), rendered by the wiki with the citation template's own styles, so its error messages show as readers will see them. Collapsed descriptions get calmer button styles and open while their field is focused. |
 | 2026-11-30 | The reference form's proposals are separate switches: options panel side, hiding unused options, marking required fields ("(required)", or the Codex "(optional)"), descriptions below fields, hiding the template description, collapsing descriptions after 0–4 lines, the search field. |
 | 2026-11-30 | Each design change in a prototype gets its own on/off switch and versions in a "Design changes" panel; the panel's link carries the whole set-up. |

@@ -29,8 +29,8 @@ import {
   CdxButton,
   CdxCheckbox,
   CdxDialog,
-  CdxField,
   CdxIcon,
+  CdxLabel,
   CdxMessage,
   CdxPopover,
   CdxSearchInput,
@@ -54,7 +54,7 @@ import { citationWikitext } from '@/components/visual-editor/engine/citoid'
 import FieldDoc from './FieldDoc.vue'
 import { previewCitation } from './preview'
 import RefPreview from './RefPreview.vue'
-import { activeNotice, design, noticeParts, pdfUrls, versionOf } from './state'
+import { activeNotice, design, noticeParts, pdfUrls, revealStyle, versionOf } from './state'
 import TemplateDoc from './TemplateDoc.vue'
 import { templateInfo, templatePageUrl, type TemplateField } from './templateData'
 
@@ -106,10 +106,70 @@ const searchingAll = computed(() => searchAll.value && !!q.value)
 const mark = computed(() => versionOf('markRequired'))
 const below = computed(() => design.descBelow.on)
 const templateDesc = computed(() => versionOf('hideTemplateDesc'))
-const templateDescOpen = ref(false)
 const templatePage = computed(() => templatePageUrl(props.host, template.value))
-const infoButton = ref<InstanceType<typeof CdxButton> | null>(null)
-const infoOpen = ref(false)
+
+/**
+ * Hidden descriptions. "revealStyle" (when on) is one way for the template
+ * and the fields; else the template follows "hideTemplateDesc" and the fields
+ * "collapseDesc". Open state per field key; TEMPLATE for the template's.
+ */
+const TEMPLATE = '#template'
+const reveal = computed(() => revealStyle())
+const docOpen = ref<Record<string, boolean>>({})
+const docCollapsible = ref<Record<string, boolean>>({})
+const docPopover = ref<{ key: string; anchor: HTMLElement } | null>(null)
+const labelInfo = computed(() => reveal.value === 'info' || reveal.value === 'popover')
+
+function toggleDoc(key: string) {
+  docOpen.value = { ...docOpen.value, [key]: !docOpen.value[key] }
+}
+function setCollapsible(key: string, value: boolean) {
+  if (docCollapsible.value[key] !== value)
+    docCollapsible.value = { ...docCollapsible.value, [key]: value }
+}
+/** Does this (i) open a popover (else it opens the description in place)? */
+function infoIsPopover(key: string) {
+  if (reveal.value) return reveal.value === 'popover'
+  return key === TEMPLATE && templateDesc.value === 'info'
+}
+function onInfo(key: string, event: MouseEvent) {
+  if (!infoIsPopover(key)) return toggleDoc(key)
+  const anchor = event.currentTarget as HTMLElement
+  docPopover.value = docPopover.value?.key === key ? null : { key, anchor }
+}
+function isInfoOpen(key: string) {
+  return infoIsPopover(key) ? docPopover.value?.key === key : !!docOpen.value[key]
+}
+
+/** How the template description shows. */
+const tplMode = computed(() => {
+  if (!description.value || !templateDesc.value) return 'shown'
+  if (reveal.value === 'popover') return 'popover'
+  if (reveal.value) return 'doc'
+  const modes = {
+    info: 'popover',
+    inline: 'inline',
+    toggle: 'toggle',
+    more: 'doc',
+    accordion: 'accordion',
+    link: 'link-only',
+  } as const
+  return modes[templateDesc.value as keyof typeof modes] ?? 'shown'
+})
+/** Lines of the template description that show: the first line for "More" and "Click the text". */
+const tplShow = computed(() =>
+  reveal.value === 'more' ||
+  reveal.value === 'text' ||
+  (!reveal.value && templateDesc.value === 'more')
+    ? 1
+    : 0,
+)
+const tplInfo = computed(
+  () =>
+    tplMode.value === 'popover' ||
+    tplMode.value === 'inline' ||
+    (tplMode.value === 'doc' && reveal.value === 'info'),
+)
 
 /** Today's options list: "Hide unused" hides the options not in use; "Show all" shows them again. */
 const hidingUnused = ref(false)
@@ -167,8 +227,8 @@ watch(
     moreOpen.value = false
     query.value = ''
     selected.value = null
-    templateDescOpen.value = false
-    infoOpen.value = false
+    docOpen.value = {}
+    docPopover.value = null
     hidingUnused.value = unusedMode.value === 'collapsed'
     const info = await templateInfo(props.host, c.template)
     description.value = info.description
@@ -408,7 +468,7 @@ const openModel = computed({
           <div class="ref-form__template">
             <!-- "hideTemplateDesc" accordion: the template name opens the description. -->
             <CdxAccordion
-              v-if="templateDesc === 'accordion' && description"
+              v-if="tplMode === 'accordion'"
               class="ref-form__template-accordion"
               separation="minimal"
             >
@@ -427,26 +487,21 @@ const openModel = computed({
               <div class="ref-form__template-name">
                 <CdxIcon :icon="cdxIconPuzzle" size="small" />
                 <span>{{ template }}</span>
-                <!-- "hideTemplateDesc" info button: a popover, or the description under it. -->
+                <!-- An (i) button: a popover, or the description under the name. -->
                 <CdxButton
-                  v-if="(templateDesc === 'info' || templateDesc === 'inline') && description"
-                  ref="infoButton"
+                  v-if="tplInfo"
                   weight="quiet"
                   size="small"
                   class="ref-form__template-info"
                   :aria-label="`About ${template}`"
-                  :aria-expanded="templateDesc === 'info' ? infoOpen : templateDescOpen"
-                  @click="
-                    templateDesc === 'info'
-                      ? (infoOpen = !infoOpen)
-                      : (templateDescOpen = !templateDescOpen)
-                  "
+                  :aria-expanded="isInfoOpen(TEMPLATE)"
+                  @click="onInfo(TEMPLATE, $event)"
                 >
                   <CdxIcon :icon="cdxIconInfo" />
                 </CdxButton>
                 <!-- "hideTemplateDesc" link: only the template's page. -->
                 <a
-                  v-if="templateDesc === 'link'"
+                  v-if="tplMode === 'link-only'"
                   class="ref-form__template-link"
                   :href="templatePage"
                   target="_blank"
@@ -459,84 +514,131 @@ const openModel = computed({
 
               <!-- "hideTemplateDesc" toggle: "Show description" opens it in place. -->
               <CdxButton
-                v-if="description && templateDesc === 'toggle'"
+                v-if="tplMode === 'toggle'"
                 weight="quiet"
                 action="progressive"
                 size="small"
                 class="ref-form__template-toggle"
-                :aria-expanded="templateDescOpen"
-                @click="templateDescOpen = !templateDescOpen"
+                :aria-expanded="!!docOpen[TEMPLATE]"
+                @click="toggleDoc(TEMPLATE)"
               >
-                <CdxIcon :icon="templateDescOpen ? cdxIconCollapse : cdxIconExpand" />
-                {{ templateDescOpen ? 'Hide description' : 'Show description' }}
+                <CdxIcon :icon="docOpen[TEMPLATE] ? cdxIconCollapse : cdxIconExpand" />
+                {{ docOpen[TEMPLATE] ? 'Hide description' : 'Show description' }}
               </CdxButton>
 
-              <!-- Today, or opened with the info button or "Show description". -->
+              <!-- Today, or opened with the (i) button or "Show description". -->
               <div
                 v-if="
-                  description &&
-                  (!templateDesc ||
-                    ((templateDesc === 'inline' || templateDesc === 'toggle') && templateDescOpen))
+                  tplMode === 'shown' ||
+                  ((tplMode === 'inline' || tplMode === 'toggle') && docOpen[TEMPLATE])
                 "
                 class="ref-form__template-doc"
               >
                 <TemplateDoc :description="description" :template="template" :host="host" />
               </div>
 
-              <!-- "hideTemplateDesc" more: the first line, with "More". -->
+              <!-- Hidden or cut to its first line, opened as "revealStyle" (or "collapseDesc") says. -->
               <FieldDoc
-                v-if="description && templateDesc === 'more'"
-                :over="1"
-                :show="1"
+                v-if="tplMode === 'doc'"
+                :over="tplShow"
+                :show="tplShow"
                 ignore-focus
+                :open="!!docOpen[TEMPLATE]"
                 class="ref-form__template-doc"
+                @toggle="toggleDoc(TEMPLATE)"
+                @collapsible="(v: boolean) => setCollapsible(TEMPLATE, v)"
               >
                 <TemplateDoc :description="description" :template="template" :host="host" />
               </FieldDoc>
             </template>
-
-            <CdxPopover
-              v-if="templateDesc === 'info' && description"
-              v-model:open="infoOpen"
-              :anchor="infoButton"
-              placement="bottom-start"
-              :title="template"
-              use-close-button
-              class="ref-form__template-popover"
-            >
-              <div class="ref-form__template-doc">
-                <TemplateDoc :description="description" :template="template" :host="host" />
-              </div>
-            </CdxPopover>
           </div>
+
+          <!-- One popover for every (i) that opens a description in a popover. -->
+          <CdxPopover
+            v-if="docPopover"
+            :open="true"
+            :anchor="docPopover.anchor"
+            placement="bottom-start"
+            :title="
+              docPopover.key === TEMPLATE ? template : (byKey.get(docPopover.key)?.label ?? '')
+            "
+            use-close-button
+            class="ref-form__doc-popover"
+            @update:open="(v: boolean) => !v && (docPopover = null)"
+          >
+            <div class="ref-form__template-doc">
+              <TemplateDoc
+                v-if="docPopover.key === TEMPLATE"
+                :description="description"
+                :template="template"
+                :host="host"
+              />
+              <template v-else>
+                <p
+                  v-for="(d, i) in docFor(byKey.get(docPopover.key)!)"
+                  :key="i"
+                  class="template-doc"
+                >
+                  {{ d }}
+                </p>
+              </template>
+            </div>
+          </CdxPopover>
 
           <p v-if="loading" class="ref-form__loading">Loading the template's fields…</p>
 
-          <CdxField
-            v-for="f in formFields"
-            :key="f.key"
-            :data-field="f.key"
-            class="ref-form__field"
-            :optional="!!flagFor(f)"
-            :optional-flag="flagFor(f)"
-          >
-            <template #label>{{ f.label }}</template>
-            <template v-if="!below && docFor(f).length" #description>
-              <FieldDoc :focused="focusedKey === f.key">
-                <p v-for="(d, i) in docFor(f)" :key="i">{{ d }}</p>
-              </FieldDoc>
-            </template>
+          <div v-for="f in formFields" :key="f.key" :data-field="f.key" class="ref-form__field">
+            <div class="ref-form__label-row">
+              <CdxLabel
+                :input-id="`ref-form-${f.key}`"
+                :optional="!!flagFor(f)"
+                :optional-flag="flagFor(f)"
+              >
+                {{ f.label }}
+              </CdxLabel>
+              <!-- "revealStyle" info / popover: an (i) next to the label when part is hidden. -->
+              <CdxButton
+                v-if="labelInfo && docFor(f).length && docCollapsible[f.key]"
+                weight="quiet"
+                size="small"
+                class="ref-form__label-info"
+                :aria-label="`About ${f.label}`"
+                :aria-expanded="isInfoOpen(f.key)"
+                @click="onInfo(f.key, $event)"
+              >
+                <CdxIcon :icon="cdxIconInfo" size="small" />
+              </CdxButton>
+            </div>
+            <FieldDoc
+              v-if="!below && docFor(f).length"
+              :id="`ref-form-${f.key}-doc`"
+              class="ref-form__doc ref-form__doc--above"
+              :open="!!docOpen[f.key]"
+              :focused="focusedKey === f.key"
+              @toggle="toggleDoc(f.key)"
+              @collapsible="(v: boolean) => setCollapsible(f.key, v)"
+            >
+              <p v-for="(d, i) in docFor(f)" :key="i">{{ d }}</p>
+            </FieldDoc>
             <CdxTextInput
+              :id="`ref-form-${f.key}`"
               v-model="values[f.key]"
+              :aria-describedby="docFor(f).length ? `ref-form-${f.key}-doc` : undefined"
               @focus="onFormFocus(f.key)"
               @blur="onFormBlur(f.key)"
             />
-            <template v-if="below && docFor(f).length" #help-text>
-              <FieldDoc :focused="focusedKey === f.key">
-                <p v-for="(d, i) in docFor(f)" :key="i">{{ d }}</p>
-              </FieldDoc>
-            </template>
-          </CdxField>
+            <FieldDoc
+              v-if="below && docFor(f).length"
+              :id="`ref-form-${f.key}-doc`"
+              class="ref-form__doc ref-form__doc--below"
+              :open="!!docOpen[f.key]"
+              :focused="focusedKey === f.key"
+              @toggle="toggleDoc(f.key)"
+              @collapsible="(v: boolean) => setCollapsible(f.key, v)"
+            >
+              <p v-for="(d, i) in docFor(f)" :key="i">{{ d }}</p>
+            </FieldDoc>
+          </div>
         </div>
         <!-- "refPreview" at the bottom of the form. -->
         <RefPreview v-if="previewMode === 'form'" :html="previewHtml" :state="previewState" />
@@ -814,9 +916,44 @@ const openModel = computed({
   font-weight: var(--font-weight-bold, 700);
 }
 
-/* Descriptions are blocks (they can collapse), also above the input. */
-.ref-form__field :deep(.cdx-label__description) {
-  display: block;
+/* A field: label (with an (i) when "revealStyle" puts it there), description, input. */
+.ref-form__field {
+  display: flex;
+  flex-direction: column;
+}
+
+.ref-form__label-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: var(--spacing-25, 4px);
+}
+
+.ref-form--mobile .ref-form__label-row {
+  margin-bottom: var(--spacing-50, 8px);
+}
+
+.ref-form__label-info {
+  margin-block: -4px;
+}
+
+.ref-form__label-info :deep(.cdx-icon) {
+  color: var(--color-subtle, #54595d);
+}
+
+/* Descriptions as Codex shows them: subtle, above the input (description) or below it (help text). */
+.ref-form__doc {
+  color: var(--color-subtle, #54595d);
+  font-size: var(--font-size-medium, 16px);
+  line-height: var(--line-height-small, 22px);
+}
+
+.ref-form__doc--above {
+  margin-bottom: var(--spacing-25, 4px);
+}
+
+.ref-form__doc--below {
+  margin-top: var(--spacing-25, 4px);
 }
 
 .ref-form__template-description,

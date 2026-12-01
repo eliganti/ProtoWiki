@@ -19,24 +19,35 @@ import {
   CdxCheckbox,
   CdxField,
   CdxIcon,
+  CdxMessage,
   CdxRadio,
   CdxSelect,
   CdxTextArea,
   CdxTextInput,
   CdxToggleSwitch,
+  CdxTooltip,
 } from '@wikimedia/codex'
 import {
   cdxIconClose,
   cdxIconCopy,
   cdxIconExpand,
+  cdxIconEye,
   cdxIconLabFlask,
   cdxIconTrash,
 } from '@wikimedia/codex-icons'
 
+import { presenting, showChange } from './present'
 import {
   CHANGES,
   COLLAPSE_STYLES,
   MESSAGE_TYPES,
+  changeInfo,
+  deleteSetup,
+  isCurrentSetup,
+  loadSetup,
+  saveSetup,
+  setupLink,
+  setups,
   copyVersion,
   deleteVersion,
   design,
@@ -50,6 +61,8 @@ import {
   type NoticeId,
   type NoticeVersion,
 } from './state'
+
+const vTooltip = CdxTooltip
 
 const OPEN_KEY = 'protowiki:citoid-pdf-flow:panel-open'
 const DOCK_QUERY = '(min-width: 1000px)'
@@ -166,16 +179,44 @@ function edit(id: NoticeId, field: 'text' | 'type' | 'button' | 'name', value: s
 const forTest = ref(false)
 const link = ref('')
 const status = ref('')
-async function copyLink() {
-  link.value = prototypeLink({ test: forTest.value })
+/** "Open the link at": a change, or '' for the article. */
+const openAt = ref('')
+const openAtItems = computed(() => [
+  { value: '', label: 'The article' },
+  ...CHANGES.map((c, i) => ({ value: c.id, label: `${i + 1}. ${c.name}` })),
+])
+
+async function copyText(text: string, message: string) {
+  link.value = text
   try {
-    await navigator.clipboard.writeText(link.value)
-    status.value = forTest.value
-      ? 'Copied a link for test participants.'
-      : 'Copied a link with this set-up.'
+    await navigator.clipboard.writeText(text)
+    status.value = message
   } catch {
     status.value = 'Copying was blocked. Copy the link below.'
   }
+}
+
+function copyLink() {
+  const url = prototypeLink({
+    test: forTest.value,
+    show: (openAt.value || null) as ChangeId | null,
+  })
+  void copyText(
+    url,
+    forTest.value ? 'Copied a link for test participants.' : 'Copied a link with this set-up.',
+  )
+}
+
+/** Eye buttons: go to the change on the page (on a phone, the panel steps aside). */
+function show(id: ChangeId) {
+  if (!docked.value) open.value = false
+  void showChange(id)
+}
+
+const setupName = ref('')
+function save() {
+  saveSetup(setupName.value)
+  setupName.value = ''
 }
 watch(
   [design, settings, forTest],
@@ -223,6 +264,13 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
           Wikipedia does today.
         </p>
 
+        <p v-if="presenting.busy" class="design-panel__note" aria-live="polite">
+          Going to “{{ changeInfo(presenting.busy).name }}”…
+        </p>
+        <CdxMessage v-if="presenting.error" type="warning" inline>
+          {{ presenting.error }}
+        </CdxMessage>
+
         <ol class="design-panel__list">
           <li v-for="(c, i) in CHANGES" :key="c.id" class="design-panel__change">
             <div class="design-panel__row">
@@ -247,6 +295,17 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
                   </span>
                 </span>
               </button>
+              <CdxButton
+                v-tooltip="'Show on the page'"
+                weight="quiet"
+                size="small"
+                class="design-panel__show"
+                :disabled="!!presenting.busy"
+                :aria-label="`Show “${c.name}” on the page`"
+                @click="show(c.id)"
+              >
+                <CdxIcon :icon="cdxIconEye" size="small" />
+              </CdxButton>
               <CdxToggleSwitch v-model="design[c.id].on" :aria-label="c.name" />
             </div>
 
@@ -254,6 +313,17 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
               <p class="design-panel__today"><strong>Today:</strong> {{ c.today }}</p>
               <p v-if="!design[c.id].on" class="design-panel__note">
                 Off. Switch it on to see your choices below on the page.
+              </p>
+              <p
+                v-if="
+                  design.revealStyle.on && (c.id === 'hideTemplateDesc' || c.id === 'collapseDesc')
+                "
+                class="design-panel__note"
+              >
+                While “{{ changeInfo('revealStyle').name }}” is on, it decides how
+                {{ c.id === 'hideTemplateDesc' ? 'the description opens' : 'descriptions open' }};
+                {{ c.id === 'hideTemplateDesc' ? 'the versions' : 'the button style' }} below
+                {{ c.id === 'hideTemplateDesc' ? "aren't" : "isn't" }} used.
               </p>
 
               <!-- Collapse descriptions: the number of lines, the button, opening on focus. -->
@@ -286,9 +356,6 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
                     <template #description>{{ st.description }}</template>
                   </CdxRadio>
                 </CdxField>
-                <CdxCheckbox v-model="settings.expandOnFocus">
-                  Show the full description while the field is focused
-                </CdxCheckbox>
               </template>
 
               <!-- Notices: versions and their copy. -->
@@ -384,6 +451,18 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
               <p v-else-if="c.versions.length === 1" class="design-panel__on">
                 <strong>On:</strong> {{ c.versions[0].description ?? c.versions[0].name }}
               </p>
+
+              <!-- "Text link": its words. -->
+              <template v-if="c.kind === 'reveal' && design[c.id].version === 'link'">
+                <CdxField>
+                  <template #label>Link text to show</template>
+                  <CdxTextInput v-model="settings.revealShow" />
+                </CdxField>
+                <CdxField>
+                  <template #label>Link text to hide</template>
+                  <CdxTextInput v-model="settings.revealHide" />
+                </CdxField>
+              </template>
             </div>
           </li>
         </ol>
@@ -409,6 +488,13 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
         <section class="design-panel__section">
           <h3 class="design-panel__subtitle">Share this set-up</h3>
           <CdxCheckbox v-model="forTest">For test participants (no panel or settings)</CdxCheckbox>
+          <CdxField>
+            <template #label>Open the link at</template>
+            <CdxSelect v-model:selected="openAt" :menu-items="openAtItems" />
+            <template #help-text>
+              Goes to that change once the page has loaded, as the eye buttons do.
+            </template>
+          </CdxField>
           <div>
             <CdxButton action="progressive" @click="copyLink">
               <CdxIcon :icon="cdxIconCopy" />
@@ -423,12 +509,64 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
             aria-label="Link"
           />
         </section>
+
+        <section class="design-panel__section">
+          <h3 class="design-panel__subtitle">Saved set-ups</h3>
+          <p class="design-panel__note">
+            Save the whole set-up (switches, versions and wording) under a name, in this browser.
+            Its link shares it with others.
+          </p>
+          <div class="design-panel__save">
+            <CdxTextInput
+              v-model="setupName"
+              placeholder="Name, for example Test A"
+              aria-label="Name of the set-up"
+              @keydown.enter="save"
+            />
+            <CdxButton :disabled="!setupName.trim()" @click="save">Save</CdxButton>
+          </div>
+          <ul v-if="setups.length" class="design-panel__setups">
+            <li v-for="s in setups" :key="s.id" class="design-panel__setup">
+              <span class="design-panel__setup-name">
+                {{ s.name }}
+                <span v-if="isCurrentSetup(s)" class="design-panel__summary">Showing now</span>
+              </span>
+              <div class="design-panel__buttons">
+                <CdxButton size="small" @click="loadSetup(s)">Load</CdxButton>
+                <CdxButton
+                  size="small"
+                  weight="quiet"
+                  @click="copyText(setupLink(s, forTest), `Copied the link to “${s.name}”.`)"
+                >
+                  <CdxIcon :icon="cdxIconCopy" />
+                  Copy link
+                </CdxButton>
+                <CdxButton
+                  size="small"
+                  weight="quiet"
+                  action="destructive"
+                  :aria-label="`Delete ${s.name}`"
+                  @click="deleteSetup(s)"
+                >
+                  <CdxIcon :icon="cdxIconTrash" />
+                </CdxButton>
+              </div>
+            </li>
+          </ul>
+        </section>
       </aside>
     </div>
   </Teleport>
 </template>
 
 <style>
+/* Eye buttons: the change they went to is outlined for a moment. */
+.present-highlight {
+  outline: 2px solid var(--border-color-progressive--focus, #36c);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
 /* Docked: the page and its dialogs leave room for the panel. */
 html.design-panel-docked {
   --design-panel-space: 360px;
@@ -620,5 +758,40 @@ html.design-panel-docked .cdx-dialog-backdrop {
 
 .design-panel__section :deep(.cdx-field) {
   margin: 0;
+}
+.design-panel__show {
+  flex-shrink: 0;
+}
+
+.design-panel__show :deep(.cdx-icon) {
+  color: var(--color-subtle, #54595d);
+}
+
+.design-panel__save {
+  display: flex;
+  gap: var(--spacing-50, 8px);
+}
+
+.design-panel__save :deep(.cdx-text-input) {
+  flex: 1;
+  min-width: 0;
+}
+
+.design-panel__setups {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.design-panel__setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-25, 4px);
+  padding: var(--spacing-50, 8px) 0;
+  border-top: 1px solid var(--border-color-muted, #dadde3);
+}
+
+.design-panel__setup-name {
+  font-weight: var(--font-weight-bold, 700);
 }
 </style>
