@@ -151,11 +151,16 @@ function summary(c: ChangeInfo): string {
   return c.versions.find((v) => v.id === design[c.id].version)?.name ?? ''
 }
 
+/** Choosing a version (or lines, a style, wording) switches the change on: what you pick is what you see. */
+function switchOn(id: ChangeId) {
+  design[id].on = true
+}
+
 /** "Collapse descriptions": a number from 0 to 4. */
 function setLines(c: ChangeInfo, value: string) {
   const n = parseInt(value, 10)
   if (Number.isNaN(n)) return
-  design[c.id].version = String(Math.min(4, Math.max(0, n)))
+  design[c.id] = { on: true, version: String(Math.min(4, Math.max(0, n))) }
 }
 
 function versionItems(id: NoticeId) {
@@ -180,6 +185,7 @@ function edit(id: NoticeId, field: 'text' | 'type' | 'button' | 'name', value: s
   if (!v) return
   if (!v.local) v = copyVersion(id, v, `${v.name} (edited)`)
   ;(v as unknown as Record<string, string>)[field] = value
+  design[id].on = true
 }
 
 const forTest = ref(false)
@@ -338,7 +344,7 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
             <div v-if="expanded[c.id]" :id="`design-change-${c.id}`" class="design-panel__body">
               <p class="design-panel__today"><strong>Today:</strong> {{ c.today }}</p>
               <p v-if="!design[c.id].on" class="design-panel__note">
-                Off. Switch it on to see your choices below on the page.
+                Off. Choosing a version below switches it on.
               </p>
               <p
                 v-if="
@@ -375,6 +381,7 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
                     v-for="st in COLLAPSE_STYLES"
                     :key="st.id"
                     v-model="settings.collapseStyle"
+                    @update:model-value="switchOn('collapseDesc')"
                     name="design-collapse-style"
                     :input-value="st.id"
                   >
@@ -390,6 +397,7 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
                   <template #label>Version</template>
                   <CdxSelect
                     v-model:selected="design[c.id].version"
+                    @update:selected="switchOn(c.id)"
                     :menu-items="versionItems(c.id as NoticeId)"
                   />
                 </CdxField>
@@ -465,6 +473,7 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
                   v-for="v in c.versions"
                   :key="v.id"
                   v-model="design[c.id].version"
+                  @update:model-value="switchOn(c.id)"
                   :name="`design-version-${c.id}`"
                   :input-value="v.id"
                 >
@@ -482,11 +491,17 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
               <template v-if="c.kind === 'reveal' && design[c.id].version === 'link'">
                 <CdxField>
                   <template #label>Link text to show</template>
-                  <CdxTextInput v-model="settings.revealShow" />
+                  <CdxTextInput
+                    v-model="settings.revealShow"
+                    @update:model-value="switchOn('revealStyle')"
+                  />
                 </CdxField>
                 <CdxField>
                   <template #label>Link text to hide</template>
-                  <CdxTextInput v-model="settings.revealHide" />
+                  <CdxTextInput
+                    v-model="settings.revealHide"
+                    @update:model-value="switchOn('revealStyle')"
+                  />
                 </CdxField>
               </template>
             </div>

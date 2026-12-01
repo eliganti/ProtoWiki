@@ -99,7 +99,8 @@ Checked in VisualEditor's code on 30 November 2026 (`ve.ui.MWParameterPage`,
   "Design changes" panel built in the prototype's folder. On wide windows it
   docks on the right and the page uses the rest of the window; on phones it
   starts as a button. The changes are a numbered list; each row opens and
-  closes on its own, whether the change is on or off, and has an eye button
+  closes on its own, whether the change is on or off (choosing a version
+  switches it on, so what you pick is what you see), and has an eye button
   that takes the page to where the change shows (the same as a link with
   `show=<change>`). Whole set-ups can be saved under a name in the browser.
 - **Articles:** a prototype keeps article changes on its own page, so the
