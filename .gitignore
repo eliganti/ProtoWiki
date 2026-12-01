@@ -13,3 +13,6 @@ src/typed-router.d.ts
 src/auto-imports.d.ts
 
 .scratch/**/*
+
+# Pieces of prototype request images (npm run request:pieces)
+requests/**/pieces/
