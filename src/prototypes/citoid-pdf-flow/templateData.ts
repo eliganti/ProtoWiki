@@ -1,8 +1,15 @@
 /**
- * A citation template's fields from its TemplateData, in the template's own
- * order (`paramOrder`), with labels, descriptions, aliases, and whether each
- * is required or suggested. Falls back to a copy of Cite web's TemplateData
- * (fetched 26 November 2026) when the wiki can't be reached.
+ * A template's fields from its TemplateData, in the template's own order
+ * (`paramOrder`), with labels, descriptions, aliases, and whether each is
+ * required or suggested; in the wiki's language (German on de.wikipedia).
+ *
+ * Templates without TemplateData get the parameters the wiki generates from
+ * the template's code (`includeMissingTitles`), as VisualEditor shows them:
+ * named by their key, without descriptions, and `noTemplateData` set so the
+ * form can show VE's warning. Numbered parameters come first, in order.
+ *
+ * Falls back to a copy of Cite web's TemplateData (fetched 26 November 2026)
+ * when the wiki can't be reached.
  */
 import citeWebFields from './cite-web-fields.json'
 
@@ -20,6 +27,24 @@ export interface TemplateInfo {
   title: string
   description: string
   fields: TemplateField[]
+  /** The template has no TemplateData: its parameters were generated from its code. */
+  noTemplateData?: boolean
+  /** The template doesn't exist on this wiki. */
+  missing?: boolean
+  /** The wiki couldn't be reached (tried again next time). */
+  unavailable?: boolean
+}
+
+/** The wiki's language, for TemplateData's labels and descriptions: "de" for de.wikipedia.org. */
+function langOf(host: string): string {
+  const sub = host.split('.')[0]
+  return /^[a-z]{2,3}(-[a-z]+)?$/.test(sub) && sub !== 'www' ? sub : 'en'
+}
+
+/** Numbered parameters (1, 2, 3…) first, in order; the others as the wiki lists them. */
+function autoOrder(keys: string[]): string[] {
+  const num = keys.filter((k) => /^\d+$/.test(k)).sort((a, b) => Number(a) - Number(b))
+  return [...num, ...keys.filter((k) => !/^\d+$/.test(k))]
 }
 
 const cache = new Map<string, Promise<TemplateInfo>>()
@@ -57,12 +82,14 @@ export function templateInfo(host: string, template: string): Promise<TemplateIn
     cache.set(
       key,
       (async () => {
+        const lang = langOf(host)
         try {
           const params = new URLSearchParams({
             action: 'templatedata',
             titles: `Template:${template}`,
-            lang: 'en',
+            lang,
             redirects: '1',
+            includeMissingTitles: '1',
             format: 'json',
             formatversion: '2',
             origin: '*',
@@ -70,19 +97,26 @@ export function templateInfo(host: string, template: string): Promise<TemplateIn
           const res = await fetch(`https://${host}/w/api.php?${params}`)
           const data = await res.json()
           const page = Object.values<any>(data?.pages ?? {})[0]
-          if (!page?.params) throw new Error('No TemplateData')
-          const order: string[] = page.paramOrder ?? Object.keys(page.params)
+          if (!page) throw new Error('No answer')
+          if (page.missing) return { title: template, description: '', fields: [], missing: true }
+          // An empty list comes back as [] rather than {}.
+          const all: Record<string, any> = Array.isArray(page.params) ? {} : (page.params ?? {})
+          const noTemplateData = !!page.notemplatedata
+          const order: string[] = noTemplateData
+            ? autoOrder(Object.keys(all))
+            : (page.paramOrder ?? Object.keys(all))
           return {
             title: template,
-            description: text(page.description),
+            description: text(page.description, lang),
+            noTemplateData,
             fields: order
-              .filter((k) => page.params[k] && !page.params[k].deprecated)
+              .filter((k) => all[k] && !all[k].deprecated)
               .map((k) => {
-                const p = page.params[k]
+                const p = all[k]
                 return {
                   key: k,
-                  label: text(p.label) || k,
-                  description: text(p.description),
+                  label: text(p.label, lang) || k,
+                  description: text(p.description, lang),
                   required: !!p.required,
                   suggested: !!p.suggested,
                   aliases: Array.isArray(p.aliases) ? p.aliases : [],
@@ -91,7 +125,8 @@ export function templateInfo(host: string, template: string): Promise<TemplateIn
           }
         } catch {
           if (template === 'Cite web') return fallback(template)
-          return { title: template, description: '', fields: [] }
+          cache.delete(key)
+          return { title: template, description: '', fields: [], unavailable: true }
         }
       })(),
     )

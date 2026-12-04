@@ -11,6 +11,9 @@
  *
  * Starts on a fixed article (same for every participant). `?title=` opens a
  * live article instead. Other link options: see `state.ts`.
+ *
+ * Any template (not only references) can open in the same form, from the
+ * design panel or a link (`?tpl=BS4&tpl-wiki=de`): see templateTry.ts.
  */
 import { cdxIconMenu, cdxIconQuotes } from '@wikimedia/codex-icons'
 
@@ -44,6 +47,7 @@ import { demoPdfFor, demoPdfLookup } from './demoPdf'
 import { useOpenArticle } from './openArticle'
 import { showChange } from './present'
 import { applyQuery, settings } from './state'
+import { WIKIS, closeTemplate, openTemplate, templateFromQuery, templateTry } from './templateTry'
 
 provideVeExtensions({
   citoidPdfSupport: true,
@@ -62,6 +66,8 @@ applyQuery(route.query)
 /** A link with `show=<change>` opens the page where that change shows. */
 onMounted(() => {
   if (settings.showOnLoad) void showChange(settings.showOnLoad)
+  const tpl = templateFromQuery(route.query)
+  if (tpl) openTemplate(tpl.name, tpl.wiki)
 })
 
 const { titleFromQuery, setWikiPageTitle } = useWikiPageTitleQuery()
@@ -152,6 +158,20 @@ function onTitleResolved(title: string) {
       :article="article"
       :html="fixedHtml"
       @title-resolved="onTitleResolved"
+    />
+
+    <!-- Any template, opened from the design panel or a link (templateTry.ts). -->
+    <ReferenceForm
+      :key="templateTry.key"
+      kind="template"
+      :open="templateTry.open"
+      :mode="templateTry.mode"
+      :citation="templateTry.citation"
+      :host="WIKIS[templateTry.wiki]"
+      :page-title="article"
+      :skin="globalSkin === 'mobile' ? 'mobile' : 'desktop'"
+      @submit="closeTemplate"
+      @cancel="closeTemplate"
     />
 
     <DesignPanel v-if="!settings.test" />
