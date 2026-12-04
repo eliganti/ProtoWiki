@@ -13,6 +13,8 @@ export async function previewCitation(
   title: string,
   wikitext: string,
   signal?: AbortSignal,
+  /** false for any other template: rendered as itself, not inside a reference. */
+  asReference = true,
 ): Promise<string> {
   const body = new URLSearchParams({
     action: 'parse',
@@ -24,7 +26,7 @@ export async function previewCitation(
     disablelimitreport: '1',
     disableeditsection: '1',
     title,
-    text: `<ref>${wikitext}</ref>\n<references />`,
+    text: asReference ? `<ref>${wikitext}</ref>\n<references />` : wikitext,
   })
   // No Api-User-Agent here: on POST it triggers a CORS preflight the Action API rejects.
   const res = await fetch(`https://${host}/w/api.php`, { method: 'POST', body, signal })
@@ -33,8 +35,10 @@ export async function previewCitation(
   const doc = new DOMParser().parseFromString(html, 'text/html')
   // The reference as the reference list shows it.
   const text =
-    doc.querySelector('ol.references .reference-text, .mw-references .reference-text') ??
-    doc.querySelector('.mw-parser-output > p') ??
+    (asReference
+      ? doc.querySelector('ol.references .reference-text, .mw-references .reference-text')
+      : null) ??
+    (asReference ? doc.querySelector('.mw-parser-output > p') : null) ??
     doc.querySelector('.mw-parser-output')
   if (!text) throw new Error('No preview')
   // Keep the template's styles; drop COinS metadata and the "↑" back link.

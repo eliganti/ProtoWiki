@@ -40,6 +40,7 @@ import {
 import { ARTICLE_TITLE } from './article'
 import { DEMO_CODE, DEMO_PDF_DEFAULT } from './demoPdf'
 import { useOpenArticle } from './openArticle'
+import { PRESETS, WIKIS, openTemplate, templateLink, templateTry, type Wiki } from './templateTry'
 import { presenting, showChange } from './present'
 import {
   CHANGES,
@@ -235,6 +236,27 @@ function openTyped() {
   if (!articleInput.value.trim()) return
   openArticle(articleInput.value)
   articleInput.value = ''
+}
+
+/** Template: any template in the form (templateTry.ts). */
+const templateInput = ref('')
+const templateWiki = ref<Wiki>('en')
+const wikiItems = (Object.keys(WIKIS) as Wiki[]).map((w) => ({ value: w, label: WIKIS[w] }))
+function openTypedTemplate() {
+  if (!templateInput.value.trim()) return
+  openTemplate(templateInput.value, templateWiki.value)
+}
+const templateStatus = ref('')
+async function copyTemplateLink() {
+  const c = templateTry.citation
+  if (!c) return
+  const url = templateLink(c.template, templateTry.wiki)
+  try {
+    await navigator.clipboard.writeText(url)
+    templateStatus.value = `Copied: a link that opens “${c.template}” in the form.`
+  } catch {
+    templateStatus.value = url
+  }
 }
 
 /** Loading a set-up also opens its article. */
@@ -541,6 +563,53 @@ const asToday = computed(() => CHANGES.every((c) => design[c.id].on === c.todayO
           <p class="design-panel__note">
             The search at the top of the page opens articles here too. Links and saved set-ups keep
             the article.
+          </p>
+        </section>
+
+        <section class="design-panel__section">
+          <h3 class="design-panel__subtitle">Template</h3>
+          <p class="design-panel__note">
+            Try the changes with other kinds of templates than references. The template opens in the
+            form; it isn't added to the article.
+          </p>
+          <ul class="design-panel__presets">
+            <li v-for="p in PRESETS" :key="`${p.wiki}|${p.template}`">
+              <CdxButton
+                weight="quiet"
+                action="progressive"
+                @click="openTemplate(p.template, p.wiki)"
+              >
+                {{ p.template }}
+              </CdxButton>
+              <span class="design-panel__preset-note">{{ p.note }} ({{ p.wiki }})</span>
+            </li>
+          </ul>
+          <div class="design-panel__save">
+            <CdxTextInput
+              v-model="templateInput"
+              placeholder="Template name, for example Infobox album"
+              aria-label="Template to open"
+              @keydown.enter="openTypedTemplate"
+            />
+            <CdxSelect
+              v-model:selected="templateWiki"
+              :menu-items="wikiItems"
+              aria-label="Wiki"
+              class="design-panel__wiki"
+            />
+            <CdxButton :disabled="!templateInput.trim()" @click="openTypedTemplate">Open</CdxButton>
+          </div>
+          <div v-if="templateTry.citation">
+            <CdxButton weight="quiet" @click="copyTemplateLink">
+              <CdxIcon :icon="cdxIconCopy" />
+              Copy a link that opens “{{ templateTry.citation.template }}”
+            </CdxButton>
+            <p v-if="templateStatus" class="design-panel__note" aria-live="polite">
+              {{ templateStatus }}
+            </p>
+          </div>
+          <p class="design-panel__note">
+            Not yet: several templates in one (multi-template content, like a route diagram).
           </p>
         </section>
 
@@ -853,6 +922,32 @@ html.design-panel-docked .cdx-dialog-backdrop {
 .design-panel__save {
   display: flex;
   gap: var(--spacing-50, 8px);
+}
+
+.design-panel__presets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.design-panel__presets li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--spacing-50, 8px);
+}
+
+.design-panel__presets :deep(.cdx-button) {
+  margin-inline-start: -6px;
+}
+
+.design-panel__preset-note {
+  color: var(--color-subtle, #54595d);
+  font-size: var(--font-size-small, 14px);
+}
+
+.design-panel__wiki {
+  flex-shrink: 0;
 }
 
 .design-panel__save :deep(.cdx-text-input) {
