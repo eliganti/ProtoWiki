@@ -162,6 +162,7 @@ function onTitleResolved(title: string) {
 
     <!-- Any template, opened from the design panel or a link (templateTry.ts). -->
     <ReferenceForm
+      :key="templateTry.key"
       kind="template"
       :open="templateTry.open"
       :mode="templateTry.mode"

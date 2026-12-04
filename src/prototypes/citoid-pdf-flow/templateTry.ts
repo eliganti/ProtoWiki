@@ -77,6 +77,8 @@ export const templateTry = reactive({
   citation: null as CitationValue | null,
   wiki: 'en' as Wiki,
   mode: 'insert' as 'insert' | 'edit',
+  /** New for every template opened, so the form reloads also when it's already open. */
+  key: 0,
 })
 
 /** "Template:Cite web", "Vorlage:BS4" or "cite web" → the name the API wants. */
@@ -97,6 +99,7 @@ export function openTemplate(name: string, wiki: Wiki, params?: [string, string]
   templateTry.citation = { template, params: values }
   templateTry.wiki = wiki
   templateTry.mode = values.length ? 'edit' : 'insert'
+  templateTry.key++
   templateTry.open = true
 }
 
